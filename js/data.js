@@ -1,7 +1,7 @@
 /* Names, scoring and explanations. The players, stats and games are in stats.js. */
 
 // Change the name of the product here.
-const BRAND = { name: 'Downfield', day: 'Sunday, December 21, 2025', short: 'Dec 21, 2025', week: 'Week 16, 2025' };
+const BRAND = { name: 'The Playcaller', score: 'Playcaller score', day: 'Sunday, December 21, 2025', short: 'Dec 21, 2025', week: 'Week 16, 2025' };
 
 // PPR scoring. Live points and the maths shown beside each play come from this.
 const SCORING = { passYd: .04, passTd: 4, int: -2, rushYd: .1, rec: 1, recYd: .1, td: 6, fum: -2 };

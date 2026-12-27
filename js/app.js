@@ -72,7 +72,7 @@ const credit = p => { const f = PHOTOS[p.id]; return f ? `<small class="by"><a h
 const photo = (p, big) => PHOTOS[p.id] ? `<span class="photo ${big ? 'big' : ''}"><img src="${PHOTOS[p.id].src}" alt="${big ? p.name : ''}"></span>` : `<span class="photo ${big ? 'big' : ''}" style="--c:${TEAMS[p.team][1]}">${big ? `<svg viewBox="0 0 200 220" aria-hidden="true"><path d="M100 34c24 0 38 17 38 42 0 16-5 28-14 37l2 16c30 5 58 14 66 36 5 14 8 34 8 55H0c0-21 3-41 8-55 8-22 36-31 66-36l2-16c-9-9-14-21-14-37 0-25 14-42 38-42Z" fill="#fff" opacity=".17"/><text x="100" y="206" text-anchor="middle" fill="#fff">${p.num}</text></svg>` : p.num}</span>`;
 const who = (p, sub = `${p.pos}, ${p.team}`) => `<span class="who">${photo(p)}<span>${link(p)}<small>${sub}</small></span></span>`;
 const chip = (g, text, title = '') => `<span class="g g${g}" ${title ? `title="${esc(title)}"` : ''}>${text}</span>`;
-const scoreChip = p => chip(scoreG(p.score), p.score, `Downfield score ${p.score}: ${callOf(p.score)}`);
+const scoreChip = p => chip(scoreG(p.score), p.score, `${BRAND.score} ${p.score}: ${callOf(p.score)}`);
 const status = p => p.out ? 'Out' : gameOf(p).final ? 'Final' : clockOf(gameOf(p));
 const KEY = `<p class="key">${[1, 2, 3, 4, 5].map(g => chip(g, WORD[g])).join('')}<span>compared with other players at the position</span></p>`;
 const SOURCE = `Stats before ${BRAND.week}. Data: nflverse (CC BY 4.0) and FTN Data via nflverse (CC BY-SA 4.0).`;
@@ -122,7 +122,7 @@ function duel(a, b) {
   const line = (name, x, y, xs, ys) => `<tr><td class="l">${xs}</td><th scope="row">${name}</th><td>${ys}</td></tr>`;
   return `<table class="duel"><thead><tr><th scope="col" class="l">${link(a)}</th><td></td><th scope="col">${link(b)}</th></tr></thead><tbody>
     ${same ? a.stats.map((s, i) => { const t = b.stats[i]; return line(s.d.name, s, t, `<span class="v">${s.text}</span>${chip(s.g, s.rank)}`, `${chip(t.g, t.rank)}<span class="v">${t.text}</span>`) }).join('') : ''}
-    ${line('Downfield score', 0, 0, scoreChip(a), scoreChip(b))}${line('Expected points', 0, 0, `<b>${a.proj.toFixed(1)}</b>`, `<b>${b.proj.toFixed(1)}</b>`)}</tbody></table>
+    ${line(BRAND.score, 0, 0, scoreChip(a), scoreChip(b))}${line('Expected points', 0, 0, `<b>${a.proj.toFixed(1)}</b>`, `<b>${b.proj.toFixed(1)}</b>`)}</tbody></table>
     <p>${w ? `${w.name} projects ${(w.proj - l.proj).toFixed(1)} points higher.` : 'They project the same.'} ${same ? 'Coloured numbers are ranks at the position, so lower is better.' : 'They play different positions, so only expected points compare fairly.'}</p>`;
 }
 const ENTRY = {
@@ -222,7 +222,7 @@ PAGES.player = () => {
   return `<div class="hero"><div class="w"><div class="pic">${photo(p, 1)}</div>
     <div class="name"><p>${ONE[p.pos]}, ${TEAMS[p.team][0]}${mine(p.id) ? s ? ' <b>In your lineup</b>' : ' <b>On your bench</b>' : ''}</p><h1>${p.name}</h1>
       <p>${cap(fixture(p))}, ${p.out ? 'out this week' : status(p)}</p><dl><div><dt>Points per game</dt><dd>${p.ppg.toFixed(1)}</dd></div><div><dt>Last ${p.form.length} games</dt><dd>${avg(p.form).toFixed(1)}</dd></div>${p.out ? '' : `<div><dt>Week 16 rank</dt><dd>${p.pos}${p.rank}</dd></div>`}</dl>${credit(p)}</div>
-    <div class="call"><div class="sq g${scoreG(p.score)}"><b>${p.score}</b></div><div><h2>${c}</h2><a href="#about">Downfield score</a></div>
+    <div class="call"><div class="sq g${scoreG(p.score)}"><b>${p.score}</b></div><div><h2>${c}</h2><a href="#about">${BRAND.score}</a></div>
       <div class="exp"><p><b>${p.proj.toFixed(1)}</b> expected points</p>${range(p)}</div></div></div></div>
   <div class="w duo"><section aria-labelledby="h-six"><h2 id="h-six">The six stats</h2>
       <table class="t six" id="six"><thead><tr><th scope="col" class="l">Stat</th><th scope="col">Value</th><th scope="col">Rank</th><th scope="col" class="l build">Score, from 50</th></tr></thead><tbody>
@@ -317,7 +317,7 @@ PAGES.home = () => {
   <div class="band"><div class="w"><div class="bar"><h2>Top of the rankings</h2><a class="more" href="#rankings">Full rankings</a></div><div class="four">${Object.keys(GROUP).sort((a, b) => 'QRWT'.indexOf(a[0]) - 'QRWT'.indexOf(b[0])).map(k => `<section><h3><a href="#rankings-${k.toLowerCase()}">${cap(GROUP[k])}</a></h3><table class="t"><thead><tr><th class="no">#</th><th class="l">Player</th><th>Exp.</th><th>Score</th></tr></thead>${top(k).map((q, i) => `<tr><td class="no">${i + 1}</td><td class="l">${link(q)}<small>${q.team} ${versus(q)}</small></td><td>${q.proj.toFixed(1)}</td><td>${scoreChip(q)}</td></tr>`).join('')}</table></section>`).join('')}</div></div></div>
   <div class="w two"><section><div class="bar"><h2>More from the numbers</h2></div>${news.slice(4).map(piece).join('')}</section><section><div class="bar"><h2>Good matchups still to play</h2><a class="more" href="#matchups">All matchups</a></div><table class="t"><thead><tr><th class="l">Player</th><th class="l">Opponent</th><th>Allows</th></tr></thead>${['QB', 'RB', 'WR', 'TE'].flatMap(k => best(k).slice(0, 2)).map(q => `<tr><td class="l">${who(q)}</td><td class="l">${versus(q)}<small>${status(q)}</small></td><td>${chip(q.stats[4].g, q.stats[4].v.toFixed(1))}</td></tr>`).join('')}</table></section></div>`;
 };
-PAGES.about = () => crumbs('How the score works', 'The Downfield score is our own calculation, from 0 to 100.') + `<div class="w prose"><p>${RULES.replace('\n\n', '</p><p>')}</p><h2>The six stats and what they can add or take away</h2><div class="scroll"><table class="t"><thead><tr><th class="l">Position</th><th class="l">Stats, with the most points each can move the score</th></tr></thead>${Object.keys(GROUP).map(k => `<tr><td class="l">${ONE[k]}</td><td class="l wrap">${STATS[k].map(d => `${d.name} ${d.weight}`).join(', ')}</td></tr>`).join('')}</table></div>
+PAGES.about = () => crumbs('How the score works', `The ${BRAND.score} is our own calculation, from 0 to 100.`) + `<div class="w prose"><p>${RULES.replace('\n\n', '</p><p>')}</p><h2>The six stats and what they can add or take away</h2><div class="scroll"><table class="t"><thead><tr><th class="l">Position</th><th class="l">Stats, with the most points each can move the score</th></tr></thead>${Object.keys(GROUP).map(k => `<tr><td class="l">${ONE[k]}</td><td class="l wrap">${STATS[k].map(d => `${d.name} ${d.weight}`).join(', ')}</td></tr>`).join('')}</table></div>
   <h2>Where the data comes from</h2><p>Stats and plays come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> under CC BY 4.0. Snap counts and pass plays on the field come from FTN Data via nflverse under CC BY-SA 4.0. We combined and summarised them. Everything stops at the morning of ${BRAND.day}.</p><h2>Photos and logos</h2><p>Player photos and club logos need licenses, so most players show a team colour and number where a photo will go. ${Object.entries(PHOTOS).map(([i, f]) => `The photo of ${PLAYERS[i].name} is by ${f.by}, <a href="${f.page}">from Wikimedia Commons</a> under ${f.license}, cropped.`).join(' ')} This site is not connected with the NFL or its clubs.</p></div>`;
 
 function swap(inn) {
@@ -414,7 +414,7 @@ $('#prev').addEventListener('click', slide(-480)); $('#more').addEventListener('
 addEventListener('hashchange', show);
 
 function boot(d) {
-  $('#brand').textContent = BRAND.name;
+  $('#brand').innerHTML = `<img src="img/logo.svg" alt="">${BRAND.name.replace(' ', '<br> ')}`;
   $('#when').innerHTML = `<b>${BRAND.week.split(',')[0]}</b><span>Replay, </span><span>${BRAND.short}</span>`;
   $('#foot').innerHTML = `<div class="w"><div><b class="mark">${BRAND.name}</b><p>Fantasy football numbers, explained. A prototype, not connected with the NFL or its clubs.</p></div>
     <div><h2>Players</h2>${['QB', 'RB', 'WR', 'TE'].map(k => `<a href="#rankings-${k.toLowerCase()}">${cap(GROUP[k])}</a>`).join('')}</div><div><h2>This week</h2><a href="#matchups">Matchups</a><a href="#scores-all">Scores</a><a href="#team">My team</a></div><div><h2>About</h2><a href="#about">How the score works</a><a href="https://github.com/nflverse/nflverse-data">nflverse data</a></div><p>${SOURCE}</p></div>`;

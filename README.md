@@ -1,6 +1,6 @@
 # futbol-page: NFL fantasy stats site
 
-A clickable prototype of a fantasy football site: rankings, matchups, scores, a team page, and a page for each of 176 players. On a player's page an analyst chat explains six stats one at a time and builds them into a score. "Downfield" is a placeholder name.
+A clickable prototype of a fantasy football site: rankings, matchups, scores, a team page, and a page for each of 176 players. On a player's page an analyst chat explains six stats one at a time and builds them into a score. "The Playcaller" is the working name; it has not had a trademark check.
 
 It replays Sunday, December 21, 2025. The stats are real and stop at that morning, and the scores step through real third-quarter plays. The two fantasy teams are made up.
 
@@ -16,7 +16,7 @@ Open `index.html` in a browser. There is nothing to install or build. Typed open
 - `js/stats.js`: players, stats and plays, made by `tools/export.py`. A licensed data feed would replace this.
 - `tools/`: works out the six stats from nflverse files.
 - `js/app.js`: the score, charts, analyst chat, pages and live scores.
-- `img/`: player photos we may show. To add one, put the file here and add its credit to `PHOTOS` in `data.js`.
+- `img/`: the logo, and player photos we may show. To add one, put the file here and add its credit to `PHOTOS` in `data.js`.
 - `css/site.css`: the design, with colours and fonts at the top.
 
 ## Data credit
