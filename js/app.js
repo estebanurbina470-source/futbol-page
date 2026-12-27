@@ -223,7 +223,7 @@ ${[...new Set([player(), ...extra, ...MINE.map(i => PLAYERS[i])])].map(factsOf).
 Top expected scorers by position: ${Object.keys(GROUP).map(k => `${k}: ${READY.filter(p => p.pos === k && p.rank < 9).sort((a, b) => a.rank - b.rank).map(p => `${p.name} ${p.proj.toFixed(1)}`).join(', ')}`).join('. ')}.`;
 
 /* ---------- Pages ---------- */
-const crumbs = (a, b) => `<div class="head stage"><div class="w"><h1>${a}</h1><p>${b}</p></div></div>`;
+const crumbs = (a, b) => `<div class="head"><div class="w"><h1>${a}</h1><p>${b}</p></div></div>`;
 const LOG = { QB: ['Wk', 'Opp', 'Cmp', 'Att', 'Yds', 'TD', 'Int', 'Rush yds', 'Rush TD', 'Points'], x: ['Wk', 'Opp', 'Snap %', 'Carries', 'Rush yds', 'Targets', 'Catches', 'Rec yds', 'TD', 'Points'] };
 function gameLog(p) {
   const all = POINTS[p.pos], pct = v => all.filter(x => x < v).length / all.length;
@@ -281,8 +281,8 @@ function tiers(v, k) {
 }
 const when = p => status(p).replace(' ET', '');
 const pod = (p, i) => `<a class="pod" href="#player-${p.id}" style="${team2(p)}"><em aria-hidden="true">${i + 1}</em>${photo(p, 1)}<span class="who2"><b>${last(p)}</b>${p.pos}, ${p.team} ${versus(p)}<br>${when(p)}</span><span class="pts"><b>${p.proj.toFixed(1)}</b>expected</span></a>`;
-const rung = (p, i) => `<li class="${mine(p.id) ? 'mine' : ''}"><b class="n">${i + 1}</b>${photo(p)}<div class="id">${link(p)}<small>${p.pos}, ${p.team} ${versus(p)}${mine(p.id) ? ', your team' : ''}</small><small>${when(p)}</small></div>
-  <div class="bits" role="img" aria-label="${p.stats.map(s => `${s.d.name} ${s.text}, ${WORD[s.g].toLowerCase()}`).join('; ')}">${p.stats.map(s => `<span class="b${s.g}"><i></i>${s.text.replace(' pts', '')}<small>${SHORT[s.d.id] || s.d.name}</small></span>`).join('')}</div><p class="pts"><b>${p.proj.toFixed(1)}</b><small>expected</small></p>${scoreChip(p)}</li>`;
+const rung = (p, i, act = '') => `<li class="${mine(p.id) && i != null ? 'mine' : ''}"><b class="n">${i == null ? p.pos : i + 1}</b>${photo(p)}<div class="id">${link(p)}<small>${p.pos}, ${p.team} ${versus(p)}${mine(p.id) && i != null ? ', your team' : ''}</small><small>${when(p)}</small></div>
+  <div class="bits" role="img" aria-label="${p.stats.map(s => `${s.d.name} ${s.text}, ${WORD[s.g].toLowerCase()}`).join('; ')}">${p.stats.map(s => `<span class="b${s.g}"><i></i>${s.text.replace(' pts', '')}<small>${SHORT[s.d.id] || s.d.name}</small></span>`).join('')}</div><p class="pts"><b>${p.proj.toFixed(1)}</b><small>expected</small></p>${scoreChip(p)}${act}</li>`;
 function ladder(rows) {
   const l = [...rows].sort((a, b) => b.proj - a.proj), at = tiers(l.map(p => p.proj), clamp(Math.round(l.length / 7), 3, 9)), cut = st.full ? l.length : Math.min(l.length, 30);
   return `<p class="how">Each tier groups players with similar expected points. The six bars grade each stat, from green for strong to orange for weak.</p>${at.map((a, t) => { const z = at[t + 1] ?? l.length, from = Math.max(a, 3), to = Math.min(z, cut); return from >= to ? '' : `<section class="tier"><h2>Tier ${t + 1}<small>${l[z - 1].proj.toFixed(1)} to ${l[a].proj.toFixed(1)} expected points${a < 3 ? ', with the players above' : ''}</small></h2><ol>${l.slice(from, to).map((p, i) => rung(p, from + i)).join('')}</ol></section>` }).join('')}${cut < l.length ? `<button class="btn full" data-do="full">Show all ${l.length} players</button>` : ''}`;
@@ -305,11 +305,17 @@ const soft = p => easy(foe(p), p.pos);
 const fresh = pos => { const all = READY.filter(p => p.pos === pos), open = all.filter(p => !locked(p)); return open.length ? open : all };
 const best = pos => fresh(pos).filter(p => p.rank < 40).sort((a, b) => soft(a).r - soft(b).r || b.proj - a.proj);
 PAGES.matchups = () => {
-  const cols = [['team', 'Defense', t => TEAMS[t][0] + t, t => `<b>${TEAMS[t][0]}</b><small>${t}</small>`, 'l stick'], ['faces', 'Faces', t => foeOf(t), t => `${foeOf(t)}<small>${clockOf(Object.values(GAMES).find(g => g.away === t || g.home === t))}</small>`, 'l'],
-    ...['QB', 'RB', 'WR', 'TE'].map(k => [k, `vs ${k}`, t => ALLOWED[k][t], t => { const e = easy(t, k); return chip(grade(e.pct), e.v.toFixed(1), `${nth(e.r)} easiest of 32`) }])];
-  return crumbs('Matchups', 'Fantasy points each defense has allowed per game to a position, over its last six games.') +
-    `<div class="w side"><div>${grid('matchups', Object.keys(ALLOWED.QB), cols)}<p class="key">${chip(1, 'Easiest')}${chip(3, 'Middle')}${chip(5, 'Hardest')}<span>for the offense</span></p><p class="note">Our tests found that these numbers say very little about how a player will do, so they are not part of the score. Use them to break ties. ${SOURCE}</p></div>
-    <aside><h2>Good matchups this week</h2>${['QB', 'RB', 'WR', 'TE'].map(k => `<h3>${GROUP[k]}</h3><table class="t">${best(k).slice(0, 3).map(p => `<tr><td class="l">${who(p, `${versus(p)}, ${status(p)}`)}</td><td>${chip(grade(soft(p).pct), nth(soft(p).r))}</td></tr>`).join('')}</table>`).join('')}</aside></div>`;
+  const gameFor = t => Object.values(GAMES).find(g => g.away === t || g.home === t), all = ['QB', 'RB', 'WR', 'TE'];
+  const cols = [['team', 'Defense', t => TEAMS[t][0] + t, t => `<span class="def" style="${team2({ team: t })}"><b>${TEAMS[t][0]}</b><small>${OPP[t]}<span class="et">, ${clockOf(gameFor(t))}</span></small></span>`, 'l'],
+    ...all.map(k => [k, k, t => ALLOWED[k][t], t => { const e = easy(t, k); return chip(grade(e.pct), e.v.toFixed(1), `${nth(e.r)} easiest of 32`) }])];
+  // The easiest matchup leads; among equals, a player we have a photo of.
+  const lead = k => { const l = best(k); return l.find(p => soft(p).r === soft(l[0]).r && PHOTOS[p.id]) || l[0] };
+  const more = k => best(k).filter(p => p !== lead(k) && soft(p).r <= 16).slice(0, 3);
+  const tile = p => `<a class="pod" href="#player-${p.id}" style="${team2(p)}"><em aria-hidden="true">${p.pos}</em>${photo(p, 1)}<span class="who2"><b>${last(p)}</b>${p.pos}, ${p.team} ${versus(p)}<br>${when(p)}</span><span class="pts"><b>${nth(soft(p).r)}</b>easiest</span></a>`;
+  return crumbs('Matchups', 'The best matchup left at each position, by how easy the defense has been over its last six games.') +
+    `<div class="podium four">${all.map(k => tile(lead(k))).join('')}</div>
+    <div class="w side"><div><h2>Every defense</h2><p class="how">Fantasy points allowed per game to each position. Tap a position to sort.</p>${grid('matchups', Object.keys(ALLOWED.QB), cols)}<p class="key">${chip(1, 'Easiest')}${chip(3, 'Middle')}${chip(5, 'Hardest')}<span>for the offense</span></p><p class="note">Our tests found that these numbers say very little about how a player will do, so they are not part of the score. Use them to break ties. ${SOURCE}</p></div>
+    <aside><h2>More good matchups</h2>${all.map(k => `<h3>${GROUP[k]}</h3>${more(k).length ? `<table class="t">${more(k).map(p => `<tr><td class="l">${who(p, `${versus(p)}, ${status(p)}`)}</td><td>${chip(grade(soft(p).pct), nth(soft(p).r))}</td></tr>`).join('')}</table>` : '<p class="how">No other easy ones left this week.</p>'}`).join('')}</aside></div>`;
 };
 const livePts = p => p.actual == null ? '–' : p.actual.toFixed(1);
 const myTotal = () => sum(starters().map(i => madeOf(PLAYERS[i]))), foeTotal = () => sum(RIVALS.map(i => madeOf(PLAYERS[i])));
@@ -317,20 +323,24 @@ const finish = ids => sum(ids.map(i => PLAYERS[i]).map(p => p.actual ?? (p.out ?
 const headToHead = () => { const a = +myTotal().toFixed(1), b = +foeTotal().toFixed(1);
   return `<div class="h2h"><div class="${a >= b ? 'lead' : ''}"><span>Your team</span><b>${a.toFixed(1)}</b></div><div class="${b > a ? 'lead' : ''}"><span>${RIVAL}</span><b>${b.toFixed(1)}</b></div><i style="width:${a + b ? 100 * a / (a + b) : 50}%"></i></div><p class="cap">Points from finished games only. Expected to finish ${finish(starters()).toFixed(1)} to ${finish(RIVALS).toFixed(1)}.</p>` };
 PAGES.team = () => {
-  const line = (label, p) => { const r = !slotOf(p.id) && rivalFor(p), d = r && p.proj - r.proj;
-    return `<tr><td class="no">${label}</td><td class="l">${who(p)}</td><td class="l">${versus(p)}<small>${status(p)}</small></td><td>${scoreChip(p)}</td><td>${p.proj.toFixed(1)}</td><td><b class="fig">${livePts(p)}</b></td><td>${r ? `<button class="btn" data-do="swap" data-in="${p.id}" aria-label="Start ${p.name} over ${r.name}">Start over ${last(r)} <small>${signed(d, 1)}</small></button>` : `<small>${locked(p) ? 'Locked' : ''}</small>`}</td></tr>` };
-  const head = `<thead><tr><th class="no"></th><th scope="col" class="l">Player</th><th scope="col" class="l">Game</th><th scope="col">Score</th><th scope="col">Expected</th><th scope="col">Points</th><th></th></tr></thead>`;
-  return crumbs('My team', `Expected to finish with ${finish(starters()).toFixed(1)} points. Both teams are made up; the players and stats are real.`) +
-    `<div class="w side"><div><h2>Starters</h2><div class="scroll"><table class="t roster">${head}<tbody>${SLOTS.map(s => line(s.label, PLAYERS[st.lineup[s.id]])).join('')}</tbody></table></div>
-    <h2>Bench</h2><div class="scroll"><table class="t roster bench">${head}<tbody>${MINE.filter(i => !slotOf(i)).map(i => line('', PLAYERS[i])).join('')}</tbody></table></div><p class="note">Players are locked once their game starts. Kicker and defense are not included yet.</p></div>
-    <aside><h2>This week</h2>${headToHead()}<h3>${RIVAL}</h3><table class="t">${RIVALS.map(i => PLAYERS[i]).map(p => `<tr><td class="l">${who(p)}</td><td><b class="fig">${livePts(p)}</b></td></tr>`).join('')}</table><a class="more" href="#scores-all">See all scores</a></aside></div>`;
+  const ours = starters().map(i => PLAYERS[i]), theirs = RIVALS.map(i => PLAYERS[i]), worth = p => p.actual ?? (p.out ? 0 : p.proj);
+  const star = l => l.filter(p => PHOTOS[p.id] && !PHOTOS[p.id].soft && !SKIP.includes(p.id)).sort((a, b) => worth(b) - worth(a))[0] || l[0];
+  const side = (name, l, now) => { const p = star(l); return `<div class="half" style="${team2(p)}">${photo(p, 1)}<span><b>${name}</b><strong>${now.toFixed(1)}</strong>${finish(l.map(p => p.id)).toFixed(1)} expected at the end</span></div>` };
+  const cell = p => `<div class="man">${photo(p)}<div>${link(p)}<small>${p.team} ${versus(p)}<br>${when(p)}</small></div><p class="pts ${p.actual == null ? 'soon' : ''}"><b>${worth(p).toFixed(1)}</b><small>${p.actual == null ? 'expected' : 'points'}</small></p></div>`;
+  const bench = p => { const r = rivalFor(p); return rung(p, null, r ? `<button class="btn" data-do="swap" data-in="${p.id}" aria-label="Start ${p.name} over ${r.name}">Start over ${last(r)} <small>${signed(p.proj - r.proj, 1)}</small></button>` : `<small class="none">${locked(p) ? 'Locked' : 'No open spot'}</small>`) };
+  return crumbs('My team', `${WEEK} against ${RIVAL}. Both teams are made up; the players and stats are real.`) +
+    `<div class="arena score">${side('Your team', ours, myTotal())}${side(RIVAL, theirs, foeTotal())}</div>
+    <div class="w lineups"><h2>Starters</h2><p class="how">Your players on the left, ${RIVAL} on the right. Big numbers in white are final; grey ones are expected.</p>
+    <ol class="pairs">${SLOTS.map((s, i) => `<li>${cell(ours[i])}<b>${s.label}</b>${cell(theirs[i])}</li>`).join('')}</ol>
+    <h2>Your bench</h2><div class="tier bench"><ol>${MINE.filter(i => !slotOf(i)).map(i => bench(PLAYERS[i])).join('')}</ol></div>
+    <p class="note">Players are locked once their game starts. Kicker and defense are not included yet. <a class="more" href="#scores-all">See all scores</a></p></div>`;
 };
-const box = (id, g) => { const on = MINE.concat(RIVALS).map(i => PLAYERS[i]).filter(p => p.game === id), row = (t, i) => `<tr class="${g.final && g.score[i] < g.score[1 - i] ? 'lost' : ''}"><td class="l"><i style="background:${TEAMS[t][1]}"></i>${TEAMS[t][0]}</td><td>${g.score ? `<b class="fig">${g.score[i]}</b>` : ''}</td></tr>`;
-  return `<article class="game" id="g-${id}"><p>${clockOf(g)}</p><table>${row(g.away, 0)}${row(g.home, 1)}</table>
+const box = (id, g) => { const on = MINE.concat(RIVALS).map(i => PLAYERS[i]).filter(p => p.game === id), row = (t, i) => `<tr class="${g.final && g.score[i] < g.score[1 - i] ? 'lost' : ''}" style="${team2({ team: t })}"><td class="l"><b>${t}</b>${TEAMS[t][0]}</td><td>${g.score ? `<b class="fig">${g.score[i]}</b>` : ''}</td></tr>`;
+  return `<article class="game" id="g-${id}">${waiting(g) ? '' : `<p>${clockOf(g)}</p>`}<table>${row(g.away, 0)}${row(g.home, 1)}</table>
     ${on.length ? `<ul>${on.map(p => `<li>${link(p)}<span>${RIVALS.includes(p.id) ? RIVAL : slotOf(p.id) ? 'Your team' : 'Your bench'}</span><b>${p.actual == null ? '' : livePts(p)}</b></li>`).join('')}</ul>` : ''}</article>` };
 PAGES.scores = () => {
   const list = (t, f) => { const g = Object.entries(GAMES).filter(([, g]) => f(g)); return g.length ? `<h2>${t}</h2><div class="games">${g.map(([id, g]) => box(id, g)).join('')}</div>` : '' };
-  return crumbs(`${WEEK} scores`, `Final scores through ${INFO.scores}. This page does not follow games while they are played.`) + `<div class="w side"><div>${list('Coming up', g => !g.final && !waiting(g))}${list('Played, score not in yet', waiting)}${list('Final', g => g.final)}</div>
+  return crumbs(`${WEEK} scores`, `Final scores through ${INFO.scores}. This page does not follow games while they are played.`) + `<div class="w side"><div>${list('Coming up', g => !g.final && !waiting(g))}${list('Final', g => g.final)}${list('Played, score not in yet', waiting)}</div>
     <aside><h2>Your matchup</h2>${headToHead()}<a class="more" href="#team">Go to my team</a><p class="note">${SOURCE}</p></aside></div>`;
 };
 
