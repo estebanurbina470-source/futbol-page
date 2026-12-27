@@ -217,7 +217,7 @@ dialog::backdrop { background: #06170fb8 }
   body { padding-bottom: calc(56px + env(safe-area-inset-bottom)) }
   #who { padding: 10px 16px 0; gap: 10px }
   #who .jersey { width: 48px; height: 48px }
-  #who h1 { font-size: 32px }
+  #who h1 { font-size: 28px; white-space: nowrap }
   #who p { font-size: 14px; margin-top: 4px; line-height: 1.3 }
   #who .long { display: none }
   #who .jersey { align-self: center }
