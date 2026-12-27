@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fantasy stats chat</title>
+<meta name="claude:search" content="A clickable prototype of an NFL fantasy football site. A chat breaks a player down one stat at a time, and each stat moves a ball along a football field toward start or sit. It also has a lineup laid out in formation and simulated live games that show how each play changes fantasy points. Dark green turf, jersey icons and condensed scoreboard lettering. All data is invented.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800&family=Sofia+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header id="top">
+  <a id="brand" href="#breakdown"></a>
+  <nav aria-label="Main">
+    <a href="#breakdown"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg>Breakdown</a>
+    <a href="#team"><svg viewBox="0 0 24 24"><path d="M8 4 3 7l2 5 2-1v9h10v-9l2 1 2-5-5-3c-1 3-7 3-8 0z"/></svg>My team</a>
+    <a href="#live"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM12 5v14M7 9v6M17 9v6"/></svg>Live<b id="navpts"></b></a>
+  </nav>
+  <span id="tools"><claude-comment></claude-comment><claude-share></claude-share></span>
+</header>
+
+<main id="breakdown">
+  <section id="stage" aria-label="Player and field">
+    <div id="who"></div>
+    <svg id="field" role="img"></svg>
+    <div id="steps" role="group" aria-label="Stats in this breakdown"></div>
+  </section>
+  <div id="talk">
+    <section id="chat" aria-label="Chat">
+      <div id="log" role="log"></div>
+      <div id="dock">
+        <div id="chips"></div>
+        <form id="ask"><label class="vh" for="q">Ask about a player or a stat</label>
+          <input id="q" autocomplete="off" maxlength="300" placeholder="Ask about a player or a stat">
+          <button aria-label="Send"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+      </div>
+    </section>
+    <aside id="rail"></aside>
+  </div>
+</main>
+
+<main id="team" hidden></main>
+<main id="live" hidden></main>
+
+<dialog id="pick" aria-labelledby="pickh"><h2 id="pickh">Choose a player</h2>
+  <button id="shut" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <label class="vh" for="find">Search players</label><input id="find" type="search" placeholder="Search by name, team or position" autocomplete="off">
+  <div id="found"></div></dialog>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
