@@ -1,4 +1,6 @@
-/* Player photos from Wikimedia Commons, all free to use with credit, cropped to one shape. The files are in img/players, with small copies for lists. */
+/* Player photos from Wikimedia Commons, all free to use with credit, cropped to one shape.
+   They sit on shared sheets in img/players, in the order listed here: 12 to a sheet, 4 across, and all of them on
+   small.jpg, 12 across. */
 const PHOTOS = {
   "jaxon-smith-njigba": {"by": "FanDuel", "license": "CC BY 3.0", "page": "https://commons.wikimedia.org/wiki/File:Jaxon_Smith-Njigba_FanDuel_Interview_(cropped).png", "terms": "https://creativecommons.org/licenses/by/3.0"},
   "ceedee-lamb": {"by": "All-Pro Reels", "license": "CC BY-SA 2.0", "page": "https://commons.wikimedia.org/wiki/File:Ceedee_Lamb_2021_(cropped).jpg", "terms": "https://creativecommons.org/licenses/by-sa/2.0"},
@@ -29,11 +31,13 @@ const PHOTOS = {
   "carnell-tate": {"by": "Ruralexpat", "license": "CC0", "page": "https://commons.wikimedia.org/wiki/File:Carnell_Tate_2024_(cropped).jpg", "terms": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"},
   "tony-pollard": {"by": "Tennessee Titans", "license": "CC BY 3.0", "page": "https://commons.wikimedia.org/wiki/File:2024_Titans_FA_Announcement_-_Tony_Pollard_(cropped).png", "terms": "https://creativecommons.org/licenses/by/3.0"},
   "dj-moore": {"by": "All-Pro Reels", "license": "CC BY-SA 2.0", "page": "https://commons.wikimedia.org/wiki/File:DJ_Moore_WFT-Panthers_NOV2021_(cropped).jpg", "terms": "https://creativecommons.org/licenses/by-sa/2.0"},
+  "patrick-mahomes": {"by": "All-Pro Reels", "license": "CC BY-SA 4.0", "page": "https://commons.wikimedia.org/wiki/File:Patrick_Mahomes_(55091352530)_(cropped).jpg", "terms": "https://creativecommons.org/licenses/by-sa/4.0"},
   "sam-darnold": {"by": "Tennessee Titans", "license": "CC BY 4.0", "page": "https://commons.wikimedia.org/wiki/File:Sam_Darnold_11_2_2025.jpg", "terms": "https://creativecommons.org/licenses/by/4.0"},
   "brock-bowers": {"by": "All-Pro Reels", "license": "CC BY-SA 4.0", "page": "https://commons.wikimedia.org/wiki/File:Brock_Bowers_(2025).jpg", "terms": "https://creativecommons.org/licenses/by-sa/4.0"},
   "drake-london": {"by": "Atlanta Falcons", "license": "CC BY 3.0", "page": "https://commons.wikimedia.org/wiki/File:ATL_WR_Drake_London_Rookie_Interview_(cropped).png", "terms": "https://creativecommons.org/licenses/by/3.0"},
   "jonathan-taylor": {"by": "All-Pro Reels", "license": "CC BY-SA 2.0", "page": "https://commons.wikimedia.org/wiki/File:Jonathan_Taylor_Colts_OCT2022_(cropped).jpg", "terms": "https://creativecommons.org/licenses/by-sa/2.0"},
   "baker-mayfield": {"by": "Bobak Ha'Eri", "license": "CC BY 3.0", "page": "https://commons.wikimedia.org/wiki/File:2017-0717-Big12MD-BakerMayfield.jpg", "terms": "https://creativecommons.org/licenses/by/3.0"},
+  "fernando-mendoza": {"by": "Bobak Ha'Eri", "license": "CC BY 3.0", "page": "https://commons.wikimedia.org/wiki/File:2026-0117_Fernando_Mendoza.jpeg", "terms": "https://creativecommons.org/licenses/by/3.0"},
   "bo-nix": {"by": "Munnaf Joarder", "license": "Public domain", "page": "https://commons.wikimedia.org/wiki/File:Bo_Nix_(cropped).jpg"},
   "harold-fannin-jr": {"by": "Erik Drost", "license": "CC BY 4.0", "page": "https://commons.wikimedia.org/wiki/File:Harold_Fannin_Jr._2026_Cleveland_Browns_training_camp_(cropped).jpg", "terms": "https://creativecommons.org/licenses/by/4.0"},
   "justice-hill": {"by": "Bobak Ha'Eri", "license": "CC BY 3.0", "page": "https://commons.wikimedia.org/wiki/File:2018-0717-Big12MD-JusticeHill.png", "terms": "https://creativecommons.org/licenses/by/3.0"},
