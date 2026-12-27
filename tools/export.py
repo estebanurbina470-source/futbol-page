@@ -5,8 +5,9 @@ import pandas as pd
 import stats
 
 WEEK = 16
-MINE = ['Courtland Sutton', 'Ashton Jeanty', 'Trey McBride', 'Joe Burrow', 'James Cook', 'CeeDee Lamb', 'Ladd McConkey', 'Jakobi Meyers', 'Kenny Gainwell', 'Jared Goff']
-RIVALS = ['Justin Herbert', 'Chase Brown', 'George Pickens', 'Harold Fannin Jr.']
+slug = lambda n: ''.join(c for c in n.lower().replace(' ', '-') if c.isalnum() or c == '-')
+MINE = ['ashton-jeanty', 'courtland-sutton', 'trey-mcbride', 'joe-burrow', 'james-cook', 'ceedee-lamb', 'ladd-mcconkey', 'jakobi-meyers', 'kenny-gainwell', 'jared-goff']
+RIVALS = ['justin-herbert', 'chase-brown', 'george-pickens', 'harold-fannin-jr']
 LIVE = ['2025_16_CIN_MIA', '2025_16_LAC_DAL', '2025_16_BUF_CLE']
 folder = sys.argv[1]
 s, b = stats.load(folder)
@@ -17,15 +18,17 @@ last = lambda n: ' '.join(w for w in n.split()[1:] if w not in ('Jr.', 'Sr.', 'I
 r2 = lambda v: round(float(v), 2)
 
 pools = {p: {k: ([r2(v) for v in g[k]] if k != 'matchup' else [r2(v) for v in d.attrs['allow'].query('position == @p').v]) for k in stats.KEYS} for p, g in d.groupby('pos')}
-throws = b[(b.pass_attempt == 1) & (b.sack != 1) & (b.two_point_attempt != 1)]
+throws = b[b.play_type.isin(['pass', 'run']) & (b.pass_attempt == 1) & (b.sack != 1) & (b.two_point_attempt != 1)]
 runs = b[(b.play_type == 'run') & (b.qb_kneel != 1) & (b.two_point_attempt != 1)]
 side = lambda v: {'left': 0, 'middle': 1, 'right': 2}.get(v, 1)
 
 players = {}
-for name in MINE:
-    r = d[d.name == name].iloc[0]
+for r in d.sort_values(['pos', 'end'], ascending=[True, False]).itertuples():
+    name = r.name
     six, four, games = r.six, r.six.tail(4), set(r.six.game_id)
-    p = dict(name=name, pos=r.pos, team=r.team, game=f'{WEEK}', eff=r2(r.eff), form=[r2(v) for v in six.ppr], weeks=[int(w) for w in six.week])
+    p = dict(name=name, pos=r.pos, team=r.team, eff=r2(r.eff), form=[r2(v) for v in six.ppr], log=[
+        [int(g.week), ('at ' if g.game_id.endswith('_' + g.opponent_team) else 'vs ') + g.opponent_team, *([int(g.completions), int(g.attempts), int(g.passing_yards), int(g.passing_tds), int(g.passing_interceptions), int(g.rushing_yards), int(g.rushing_tds)] if r.pos == 'QB'
+         else [round(100 * g.snaps / g.team_plays), int(g.carries), int(g.rushing_yards), int(g.targets), int(g.receptions), int(g.receiving_yards), int(g.rushing_tds + g.receiving_tds)]), r2(g.ppr)] for g in r.h.itertuples()])
     x = part[part.nflverse_game_id.isin(games) & part.offense_players.fillna('').str.contains(r.player_id)].iloc[-1]
     p['num'] = int(x.offense_numbers.split(';')[x.offense_players.split(';').index(r.player_id)])
     if r.pos == 'QB':
@@ -50,18 +53,14 @@ for name in MINE:
     p['red'] = red
     a = allow[(allow.opponent_team == r.opp) & (allow.position == r.pos)].tail(6)
     p['matchup'] = [r2(v) for v in a.ppr]
-    wk = s[(s.week == WEEK) & (s.player_id == r.player_id)].iloc[0]
-    p.update(game=wk.game_id, actual=r2(wk.ppr))
+    wk = s[(s.week == WEEK) & (s.player_id == r.player_id)]
+    p.update(game=next(g for g in b[b.week == WEEK].game_id.unique() if r.team in g.split('_')[2:]), actual=r2(wk.iloc[0].ppr) if len(wk) else None)
     players[r.player_id] = p
 
-ids = {**{k: last(v['name']).lower() for k, v in players.items()}}
-rivals = {}
-for name in RIVALS:
-    q = s[(s.player_display_name == name) & (s.week == WEEK)].iloc[0]
-    x = part[(part.nflverse_game_id == q.game_id) & part.offense_players.fillna('').str.contains(q.player_id)].iloc[-1]
-    ids[q.player_id] = last(name).lower()
-    num = int(x.offense_numbers.split(';')[x.offense_players.split(';').index(q.player_id)])
-    rivals[ids[q.player_id]] = [last(name), q.position, q.team, q.game_id, num]
+slugs = {k: slug(v['name']) for k, v in players.items()}
+ids = {k: v for k, v in slugs.items() if v in MINE + RIVALS}
+assert len(ids) == len(MINE + RIVALS)
+allowed = {p: {t.opponent_team: r2(t.v) for t in g.itertuples()} for p, g in d.attrs['allow'].groupby('position')}
 
 
 def gains(q):
@@ -144,7 +143,7 @@ for p in plays:
         x = week[(week.game_id == gid) & ((week.qtr < 3) | ((week.qtr == 3) & (week.quarter_seconds_remaining >= now)))]
         l = x.iloc[-1]
         p['also'].append([gid, *state(x)['score'], f"Q3 {int(l.quarter_seconds_remaining) // 60}:{int(l.quarter_seconds_remaining) % 60:02d}" if l.qtr == 3 else 'Halftime'])
-out = dict(POOLS=pools, PLAYERS={ids[k]: v for k, v in players.items()}, RIVALS=rivals, GAMES=games, LINES={v: lines.get(v, {}) for k, v in ids.items() if (rivals.get(v) or players.get(k, {}).get('game') in LIVE)}, PLAYS=plays)
+out = dict(POOLS=pools, ALLOWED=allowed, PLAYERS={slugs[k]: v for k, v in players.items()}, MINE=MINE, RIVALS=RIVALS, GAMES=games, LINES={v: lines.get(v, {}) for k, v in ids.items() if players[k]['game'] in LIVE}, PLAYS=plays)
 js = '/* Made by tools/export.py. Real 2025 season stats as they stood before Week 16, and real third-quarter plays.\n   Data: nflverse (CC BY 4.0). Snap counts: FTN Data via nflverse (CC BY-SA 4.0). */\n'
 for k, v in out.items():
     if k in ('PLAYERS', 'PLAYS', 'GAMES'):
@@ -154,4 +153,4 @@ for k, v in out.items():
     else: js += f'const {k} = {json.dumps(v)};\n'
 open('js/stats.js', 'w').write(js)
 print(len(plays), 'plays;', len(js), 'bytes'); print({k: v['score'] for k, v in games.items() if 'score' in v}, lines)
-for p in plays: print(p['g'][8:], p['clock'], p['text'], p['spot'], p['score'], p['add'])
+

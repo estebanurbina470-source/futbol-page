@@ -6,7 +6,7 @@ const BRAND = { name: 'Downfield', day: 'Sunday, December 21, 2025', short: 'Dec
 // PPR scoring. Live points and the maths shown beside each play come from this.
 const SCORING = { passYd: .04, passTd: 4, int: -2, rushYd: .1, rec: 1, recYd: .1, td: 6, fum: -2 };
 
-// City, and flat colours for its end zone on the live screen. No club logos or uniforms are used.
+// City, and flat colours for photo places and end zones. No club logos or uniforms are used.
 const TEAMS = {
   CIN: ['Cincinnati', '#f2561d', '#14110f'], MIA: ['Miami', '#00808a', '#f7772e'],
   LAC: ['Los Angeles', '#1289d8', '#ffd23f'], DAL: ['Dallas', '#17335f', '#c3ccd3'],
@@ -26,9 +26,14 @@ const TEAMS = {
   LV: ['Las Vegas', '#24282b', '#b9c1c6'], HOU: ['Houston', '#12304f', '#f0545c'],
 };
 
-/* The stats, in the order the chat walks through them.
+// Player photos we are licensed to show, by player. Everyone else gets a plain figure in their place.
+const PHOTOS = {
+  'ashton-jeanty': { src: 'img/ashton-jeanty.jpg', by: 'All-Pro Reels', license: 'CC BY-SA 4.0', page: 'https://commons.wikimedia.org/wiki/File:Ashton_Jeanty_-_2025_Raiders_vs_Commanders_(cropped).jpg' },
+};
+
+/* The stats, in the order the analyst walks through them.
    Players are ranked against the most-used players at their position, defenses against each other.
-   weight is the most yards the stat can move the ball.
+   weight is the most points the stat can add to or take from the 50 a player starts with.
    means: what a high, middling or low rank means for a lineup. */
 const SNAPS = {
   id: 'snaps', name: 'Snap share', unit: '%', chart: 'ticks', weight: 7, span: 'last 4 games',
@@ -96,12 +101,10 @@ const STATS = {
   ],
 };
 
-// Your lineup. x and y are where each slot stands on the lineup field, in %.
+// Your lineup, in the order the team page lists it. Your bench is everyone in MINE who isn't here.
 const SLOTS = [
-  { id: 'wr1', label: 'WR', pos: 'WR', x: 13, y: 25 }, { id: 'flex', label: 'Flex', pos: 'WR', x: 37, y: 25 },
-  { id: 'te', label: 'TE', pos: 'TE', x: 63, y: 25 }, { id: 'wr2', label: 'WR', pos: 'WR', x: 87, y: 25 },
-  { id: 'qb', label: 'QB', pos: 'QB', x: 50, y: 54 },
-  { id: 'rb1', label: 'RB', pos: 'RB', x: 24, y: 79 }, { id: 'rb2', label: 'RB', pos: 'RB', x: 76, y: 79 },
+  { id: 'qb', label: 'QB', pos: 'QB' }, { id: 'rb1', label: 'RB', pos: 'RB' }, { id: 'rb2', label: 'RB', pos: 'RB' },
+  { id: 'wr1', label: 'WR', pos: 'WR' }, { id: 'wr2', label: 'WR', pos: 'WR' }, { id: 'te', label: 'TE', pos: 'TE' }, { id: 'flex', label: 'Flex', pos: 'WR' },
 ];
-const LINEUP = { wr1: 'sutton', flex: 'mcconkey', te: 'mcbride', wr2: 'lamb', qb: 'burrow', rb1: 'jeanty', rb2: 'cook' };
+const LINEUP = { qb: 'joe-burrow', rb1: 'ashton-jeanty', rb2: 'james-cook', wr1: 'courtland-sutton', wr2: 'ceedee-lamb', te: 'trey-mcbride', flex: 'ladd-mcconkey' };
 const RIVAL = 'Night Shift';

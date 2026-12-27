@@ -1,8 +1,10 @@
-# futbol-page: NFL fantasy stats chat
+# futbol-page: NFL fantasy stats site
 
-A clickable prototype of a fantasy football site. The main screen is a chat that breaks a player down one stat at a time. Each stat moves a ball along a field toward Start or Sit. "Downfield" is a placeholder name.
+A clickable prototype of a fantasy football site: rankings, matchups, scores, a team page, and a page for each of 176 players. On a player's page an analyst chat explains six stats one at a time and builds them into a score. "Downfield" is a placeholder name.
 
-It replays Sunday, December 21, 2025. The stats are real and stop at that morning, and the live screen steps through real third-quarter plays. The two fantasy teams are made up.
+It replays Sunday, December 21, 2025. The stats are real and stop at that morning, and the scores step through real third-quarter plays. The two fantasy teams are made up.
+
+An earlier version with cartoon players and a football field is at commit `37c62c7`.
 
 ## Run it
 
@@ -10,16 +12,18 @@ Open `index.html` in a browser. There is nothing to install or build. Typed open
 
 ## Files
 
-- `js/data.js`: the name, scoring rules, team colours and stat explanations.
+- `js/data.js`: the name, scoring rules, team colours, photo list and stat explanations.
 - `js/stats.js`: players, stats and plays, made by `tools/export.py`. A licensed data feed would replace this.
 - `tools/`: works out the six stats from nflverse files.
-- `js/app.js`: rankings, the start or sit call, the field and charts, the chat, the lineup and the live screen.
-- `js/art.js`: the player figures and stadium. Original drawings, coloured by position, with no real uniforms, logos or likenesses.
+- `js/app.js`: the score, charts, analyst chat, pages and live scores.
+- `img/`: player photos we may show. To add one, put the file here and add its credit to `PHOTOS` in `data.js`.
 - `css/site.css`: the design, with colours and fonts at the top.
 
 ## Data credit
 
-Stats and plays come from [nflverse](https://github.com/nflverse/nflverse-data) (CC BY 4.0). Snap counts and pass plays on the field come from FTN Data via nflverse (CC BY-SA 4.0), so `js/stats.js` is shared under CC BY-SA 4.0. The figures were combined and summarised from the originals.
+Stats and plays come from [nflverse](https://github.com/nflverse/nflverse-data) (CC BY 4.0). Snap counts and pass plays on the field come from FTN Data via nflverse (CC BY-SA 4.0), so `js/stats.js` is shared under CC BY-SA 4.0. The numbers were combined and summarised from the originals.
+
+The photo of Ashton Jeanty is by All-Pro Reels, [from Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Ashton_Jeanty_-_2025_Raiders_vs_Commanders_(cropped).jpg), CC BY-SA 4.0, cropped.
 
 ## Before real use
 
