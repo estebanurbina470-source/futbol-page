@@ -4,7 +4,7 @@ A clickable prototype of a fantasy football site: rankings, matchups, scores, a 
 
 It replays Sunday, December 21, 2025. The stats are real and stop at that morning, and the scores step through real third-quarter plays. The two fantasy teams are made up.
 
-An earlier version with cartoon players and a football field is at commit `37c62c7`.
+An earlier version with cartoon players and a football field is at commit `37c62c7`. The lighter look before team colours is at `4b3485c`.
 
 ## Run it
 
