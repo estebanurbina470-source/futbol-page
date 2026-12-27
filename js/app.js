@@ -76,7 +76,7 @@ const link = (p, text = p.name) => `<a href="#player-${p.id}">${text}</a>`;
 const dull = h => Math.max(...[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))) < 60;
 const team2 = p => { const [, c, t] = TEAMS[p.team]; return `--c:${c};--t:${t};--glow:${dull(c) ? `color-mix(in oklab, ${t}, #0d1013 42%)` : c}` };
 const credit = p => { const f = PHOTOS[p.id]; return f ? `<p class="by"><a href="${f.page}">Photo: ${f.by}, ${f.license}${f.whole ? '' : ', background removed'}</a></p>` : '' };
-const bust = (p, big) => `<span class="photo bust ${big ? 'big' : ''}" style="${team2(p)}" aria-hidden="true"><svg viewBox="0 0 120 140" preserveAspectRatio="xMidYMax slice"><path d="M43 74h34v26H43z" fill="#8d959d"/><path d="M60 18c16 0 25 11 25 28 0 19-11 36-25 36S35 65 35 46c0-17 9-28 25-28z" fill="#a9b0b7"/><path d="M4 140c0-29 10-41 38-48 4 9 11 13 18 13s14-4 18-13c28 7 38 19 38 48z" fill="var(--c)"/><path d="M42 92c4 9 11 13 18 13s14-4 18-13l5 1.500c-4 11-13 17-23 17s-19-6-23-17z" fill="var(--t)"/>${big ? `<text x="59" y="138">${p.num}</text>` : ''}</svg></span>`;
+const bust = (p, big) => `<span class="photo bust ${big ? 'big' : ''}" style="${team2(p)}" aria-hidden="true"><svg viewBox="0 0 120 140" preserveAspectRatio="xMidYMax slice"><path d="M43 74h34v26H43z" fill="#8d959d"/><path d="M60 18c16 0 25 11 25 28 0 19-11 36-25 36S35 65 35 46c0-17 9-28 25-28z" fill="#a9b0b7"/><path d="M4 140c0-29 10-41 38-48 4 9 11 13 18 13s14-4 18-13c28 7 38 19 38 48z" fill="var(--c)"/><path d="M42 92c4 9 11 13 18 13s14-4 18-13l5 1.500c-4 11-13 17-23 17s-19-6-23-17z" fill="var(--t)"/>${big && p.num ? `<text x="59" y="138">${p.num}</text>` : ''}</svg></span>`;
 const SPOT = Object.fromEntries(Object.keys(PHOTOS).map((id, i) => [id, i]));
 const photo = (p, big) => { const n = SPOT[p.id]; if (n == null) return bust(p, big);
   // Sheets are cut with an SVG window 48 by 56 units, so one download serves many players.
@@ -409,7 +409,7 @@ const strip = () => { $('#navpts').textContent = myTotal().toFixed(1); $('#strip
 /* ---------- Routing, search, start ---------- */
 let view = 'home', arg = '';
 // Late in a season, new leagues are for the next one.
-const leagues = makeLeagues({ $, esc, store, crumbs, go: h => go(h), draw: () => { if (view === 'leagues') draw() }, show: () => show(), season: INFO.season + (INFO.week > 12 ? 1 : 0) });
+const leagues = makeLeagues({ $, esc, photo, team2, nth, chip, last, calm, GROUP, PLAYERS, SEASON: `Weeks 1 to ${INFO.week - 1} of ${INFO.season}`, store, crumbs, go: h => go(h), draw: () => { if (view === 'leagues') draw() }, show: () => show(), season: INFO.season + (INFO.week > 12 ? 1 : 0) });
 PAGES.leagues = leagues.view;
 function draw() {
   const typed = $('#q')?.value;
@@ -424,7 +424,7 @@ function show() {
     logOf(pid).push({ t: 'say', text: p.out ? `${last(p)} is out this week, so don’t start him. Here is how he has played, one stat at a time.` : `${{ Start: 'I lean toward starting', Sit: 'I lean toward sitting', 'Toss-up': 'It’s close on' }[callOf(p.score)]} ${last(p)} ${fixture(p)}. Here is why, one stat at a time.` }, { t: 'stat', i: 0 }); st.step[pid] = 1;
   }
   if ($('#q')) $('#q').value = '';
-  if (view === 'leagues') leagues.open(h); else draw();
+  if (view === 'leagues') leagues.open(h); else { leagues.leave(); draw() }
   if (view === 'player' && logOf(pid).length < 3) $('#log').scrollTop = 0;
   for (const a of document.querySelectorAll('nav a')) a.hash.slice(1).split('-')[0] === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   scrollTo(0, 0); hush();
@@ -453,7 +453,8 @@ document.addEventListener('submit', e => { e.preventDefault(); leagues.submit[e.
   if (e.target.id === 'ask') { const q = $('#q'), v = q.value; if (!busy) { q.value = ''; ask(v) } }
   if (e.target.id === 'askhome') { const v = $('#qh').value.trim(), [p, b] = named(v); if (!v) return $('#qh').focus(); if (b) return ACT.face({ dataset: { a: p.id, b: b.id } }); open(p ? p.id : pid); if (view !== 'player') show(); if (!p || v.split(/\s+/).length > 5) ask(v) }
   if (e.target.id === 'search') { const a = $('#found a'); if (a) { open(a.hash.slice(8)); $('#find').value = ''; hush() } } });
-document.addEventListener('change', e => { if (e.target.id === 'other') { st.versus[pid] = e.target.value; $('#duel').innerHTML = faceoff(player(), PLAYERS[e.target.value]) } });
+document.addEventListener('input', leagues.input);
+document.addEventListener('change', e => { leagues.change(e); if (e.target.id === 'other') { st.versus[pid] = e.target.value; $('#duel').innerHTML = faceoff(player(), PLAYERS[e.target.value]) } });
 $('#find').addEventListener('input', find);
 $('#search').addEventListener('keydown', e => { const o = [...document.querySelectorAll('#found a')], i = o.indexOf(document.activeElement); if (e.key === 'Escape') { hush(); $('#find').focus() } if (e.key === 'ArrowDown' && o.length) { e.preventDefault(); o[Math.min(i + 1, o.length - 1)].focus() } if (e.key === 'ArrowUp' && i >= 0) { e.preventDefault(); (o[i - 1] || $('#find')).focus() } });
 const slide = d => () => $('#strip').scrollBy({ left: d, behavior: calm ? 'auto' : 'smooth' });
