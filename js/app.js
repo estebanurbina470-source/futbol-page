@@ -256,7 +256,7 @@ const grid = (name, rows, cols, attrs = () => '') => { const [k, dir] = st.sort[
 const SHORT = { snaps: 'Snaps', share: 'Share', eff: 'Eff.', red: 'Red zone', outlook: 'Team pts', form: 'Form' };
 PAGES.rankings = pos => {
   const flex = !GROUP[pos], rows = READY.filter(p => flex ? p.pos !== 'QB' : p.pos === pos);
-  const cols = [['name', 'Player', p => p.name, p => who(p, `${p.pos}, ${p.team}${mine(p.id) ? ', your team' : ''}`), 'l stick'], ['opp', 'Opponent', p => foe(p), p => `${versus(p)}<small>${status(p).replace(' ET', '<span class="et"> ET</span>')}</small>`, 'l'],
+  const cols = [['name', 'Player', p => p.name, p => who(p, `${p.pos}, ${p.team}${mine(p.id) ? ', your team' : ''}`), 'l stick'], ['opp', 'Opponent', p => foe(p), p => `${versus(p)}<small>${status(p).replace(' ET', '<span class="et"> ET</span>').replace(', ' + p.injury?.toLowerCase(), `<br>${p.injury}`)}</small>`, 'l'],
     ['proj', 'Exp<span class="et">ected</span>', p => p.proj, p => `<b class="fig">${p.proj.toFixed(1)}</b>`], ['score', 'Score', p => p.score, scoreChip],
     ...[0, 1, 2, 3, 4, 5].map(i => { const d = STATS[flex ? 'WR' : pos][i]; return ['s' + i, flex ? SHORT[d.id] : d.name, p => flex ? p.stats[i].pct : p.stats[i].v, p => chip(p.stats[i].g, p.stats[i].text, `${p.stats[i].d.name}: ${rankText(p.stats[i])}`)] })];
   return crumbs(`${WEEK} rankings`, `${rows.length} players in PPR scoring, using stats through ${UPTO}. Players who are out this week are left out.`) +
@@ -397,7 +397,7 @@ addEventListener('hashchange', show);
 
 function boot(d) {
   $('#brand').innerHTML = `<img src="img/logo.svg" alt="${BRAND.name}">`;
-  $('#when').innerHTML = `<b>${WEEK}</b><span>Scores through ${INFO.scores.split(', ')[1]}</span>`;
+  $('#when').innerHTML = `<b>${WEEK}</b><span>Scores to ${INFO.scores.split(', ')[1].replace(' ', '\u00a0')}</span>`;
   $('#foot').innerHTML = `<div class="w"><div><img class="mark" src="img/logo.svg" alt="${BRAND.name}"><p>Fantasy football numbers, explained. A prototype, not connected with the NFL or its clubs.</p></div>
     <div><h2>Players</h2>${['QB', 'RB', 'WR', 'TE'].map(k => `<a href="#rankings-${k.toLowerCase()}">${cap(GROUP[k])}</a>`).join('')}</div><div><h2>This week</h2><a href="#matchups">Matchups</a><a href="#scores-all">Scores</a><a href="#team">My team</a></div><div><h2>About</h2><a href="#about">How the score works</a><a href="https://github.com/nflverse/nflverse-data">nflverse data</a></div><p>${SOURCE}</p></div>`;
   if (d?.st) Object.assign(st, d.st);
