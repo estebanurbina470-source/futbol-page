@@ -17,6 +17,7 @@ Open `index.html` in a browser. There is nothing to install or build. Typed open
 - `supabase/migrations/`: the database, with the rules for who can see and change what.
 - `js/photos.js` and `img/players/`: player photos and their credits.
 - `js/stats.js`: players, stats and scores, made by `tools/export.py`.
+- `js/advanced.js`: advanced stats, made by `tools/advanced.py` from nflverse play-by-play and FTN Data charting. Shared under CC BY-SA 4.0. `js/deep.js` explains and draws them.
 - `tools/stats.py`: works out the six stats and the score. `tools/check.py` tests the score on a season.
 - `js/app.js`: the score, charts, analyst chat and pages.
 - `img/`: the logo.
@@ -27,6 +28,7 @@ Open `index.html` in a browser. There is nothing to install or build. Typed open
 ```
 sh tools/fetch.sh data 2026
 python3 tools/export.py data 2026
+python3 tools/advanced.py data 2026
 ```
 
 This needs Python with pandas and takes about a minute. It picks the first week that still has a game to play. Run it on Tuesday or later for the new week, and again before Sunday for the latest injury report. Pro Football Reference snap counts and nflverse stats usually arrive the day after a game.

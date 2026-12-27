@@ -63,7 +63,7 @@ const clockOf = g => g.final ? `${g.final}, ${g.day}` : waiting(g) ? 'Score not 
 const rankText = s => `${nth(s.rank)} of ${s.n}`;
 const madeOf = p => p.actual ?? 0;
 
-const st = { logs: {}, step: {}, lineup: { ...LINEUP }, sort: { rankings: ['proj', -1], matchups: ['WR', -1] }, versus: {} };
+const st = { logs: {}, step: {}, lineup: { ...LINEUP }, sort: { rankings: ['proj', -1], matchups: ['WR', -1], adv: ['epa', -1] }, versus: {} };
 const slotOf = id => SLOTS.find(s => st.lineup[s.id] === id), mine = id => MINE.includes(id);
 const starters = () => SLOTS.map(s => st.lineup[s.id]);
 // The player on your team who could trade places with this one before kickoff.
@@ -88,8 +88,9 @@ const who = (p, sub = `${p.pos}, ${p.team}`) => `<span class="who">${photo(p)}<s
 const chip = (g, text, title = '') => `<span class="g g${g}" ${title ? `title="${esc(title)}"` : ''}>${text}</span>`;
 const scoreChip = p => chip(scoreG(p.score), p.score, `${BRAND.score} ${p.score}: ${callOf(p.score)}`);
 const status = p => p.out || clockOf(gameOf(p)) + (p.injury ? `, ${p.injury.toLowerCase()}` : '');
+const DEEP = makeDeep({ esc, nth, grade, chip, GROUP, UPTO });
 const KEY = `<p class="key">${[1, 2, 3, 4, 5].map(g => chip(g, WORD[g])).join('')}<span>compared with other players at the position</span></p>`;
-const SOURCE = `Stats from Weeks 1 to ${INFO.week - 1} of ${INFO.season}. Data: nflverse (CC BY 4.0), with snap counts from Pro Football Reference.`;
+const SOURCE = `Stats from Weeks 1 to ${INFO.week - 1} of ${INFO.season}. Data: nflverse (CC BY 4.0), with snap counts from Pro Football Reference and charting from FTN Data via nflverse.`;
 
 /* ---------- Charts: one kind per stat ---------- */
 function picture(p, s) {
@@ -141,7 +142,7 @@ function duel(a, b) {
 }
 const ENTRY = {
   me: m => `<div class="me">${esc(m.text)}</div>`, say: m => `<div class="say">${esc(m.text)}</div>`,
-  stat: (m, p) => statEntry(p, m.i), end: (m, p) => verdict(p), cmp: (m, p) => `<article class="vs">${duel(p, PLAYERS[m.b])}</article>`,
+  stat: (m, p) => statEntry(p, m.i), end: (m, p) => verdict(p), deep: (m, p) => DEEP.card(p), cmp: (m, p) => `<article class="vs">${duel(p, PLAYERS[m.b])}</article>`,
 };
 function add(m, scroll = true) {
   logOf(pid).push(m); const box = $('#log');
@@ -164,7 +165,7 @@ function sync() {
   const p = player(), n = seen(pid), nx = p.stats[n], r = rivalFor(p), c = [], cur = logOf(pid).findLast(m => m.t === 'stat')?.i;
   document.querySelectorAll('#six tr[data-i]').forEach((tr, i) => { tr.classList.toggle('now', i === cur); tr.querySelector('button').setAttribute('aria-pressed', i === cur) });
   if (nx) c.push(['next', `Next: ${nx.d.name.toLowerCase()}`, 1], ['rest', 'Skip to the call']);
-  else { const q = MINE.map(i => PLAYERS[i]).find(q => q !== p && !locked(q) && seen(q.id) < 6); if (q) c.push(['open', `Next: ${q.name}`, 1, q.id]) }
+  else { if (!logOf(pid).some(m => m.t === 'deep')) c.push(['deep', 'Go deeper', 1]); const q = MINE.map(i => PLAYERS[i]).find(q => q !== p && !locked(q) && seen(q.id) < 6); if (q) c.push(['open', `Next: ${q.name}`, !c.length, q.id]) }
   if (r) c.push(['cmp', `Compare with ${last(r)}`, 0, r.id]);
   if (ai !== null) c.push(['q', `What could go wrong with ${last(p)}?`]);
   c.push(['q', 'How is the score worked out?']);
@@ -216,7 +217,7 @@ async function ask(text) {
     set(e?.code === 'rate_limited' ? 'Too many questions at once. Give it a minute and ask again.' : 'I couldn’t answer that. The stat breakdowns still work.');
   } finally { busy = false }
 }
-const factsOf = p => `${p.name} (${p.pos}, ${TEAMS[p.team][0]}, ${fixture(p)}, ${status(p)}${p.actual == null ? '' : `, scored ${p.actual.toFixed(1)}`}${slotOf(p.id) ? ', in the user’s starting lineup' : mine(p.id) ? ', on the user’s bench' : ''}): ${p.stats.map(s => `${s.d.name} ${s.text} (${rankText(s)})`).join('; ')}. Expected ${p.proj.toFixed(1)}, range ${p.low.toFixed(1)} to ${p.high.toFixed(1)}. Score ${p.score}, call: ${callOf(p.score)}.`;
+const factsOf = p => `${p.name} (${p.pos}, ${TEAMS[p.team][0]}, ${fixture(p)}, ${status(p)}${p.actual == null ? '' : `, scored ${p.actual.toFixed(1)}`}${slotOf(p.id) ? ', in the user’s starting lineup' : mine(p.id) ? ', on the user’s bench' : ''}): ${p.stats.map(s => `${s.d.name} ${s.text} (${rankText(s)})`).join('; ')}. Advanced: ${DEEP.facts(p)}. Expected ${p.proj.toFixed(1)}, range ${p.low.toFixed(1)} to ${p.high.toFixed(1)}. Score ${p.score}, call: ${callOf(p.score)}.`;
 const brief = extra => `You are the analyst on a fantasy football site. It covers ${WEEK} of the ${INFO.season} season, with stats through ${UPTO} and final scores through ${INFO.scores}. Rules: use only what is below. Never add anything from memory, including other injuries, news, weather or results. If asked about a player who isn't below, say to open that player's page with the search at the top. Explain in plain words for someone who may not know the stat. Lead with the answer. At most 80 words, plain text, no markdown or lists. Scoring is one point per catch. The site's score runs from 0 to 100 with 50 as average; 60 and up means start, under 40 means sit.
 The user is on the page of ${player().name}.
 ${[...new Set([player(), ...extra, ...MINE.map(i => PLAYERS[i])])].map(factsOf).join('\n')}
@@ -263,6 +264,7 @@ PAGES.player = () => {
     <section id="analyst" aria-label="Analyst chat"><header><h2>Ask the analyst</h2><p>One stat at a time, or ask anything about ${last(p)}.</p></header>
       <div id="log" role="log">${logOf(pid).map(m => ENTRY[m.t](m, p)).join('')}</div>
       <div id="dock"><div id="chips"></div><form id="ask"><label class="vh" for="q">Ask about ${p.name}</label><input id="q" autocomplete="off" maxlength="300" placeholder="Ask about ${last(p)} or any player"><button class="btn dark">Ask</button></form></div></section></div>
+  ${DEEP.section(p)}
   <section class="cmp"><div class="w"><h2><label for="other">Compare with</label></h2><select id="other">${READY.filter(q => q !== p && q.pos === p.pos).sort((a, b) => a.rank - b.rank).map(q => `<option value="${q.id}" ${q === rival ? 'selected' : ''}>${q.name}, ${q.team}</option>`).join('')}</select></div><div class="face" id="duel">${faceoff(p, rival)}</div></section>`;
 };
 
@@ -295,8 +297,8 @@ PAGES.rankings = pos => {
   const top = [...rows].sort((a, b) => b.proj - a.proj).slice(0, 3);
   return `<div class="rhead"><div class="w"><h1>${WEEK} rankings</h1><div class="tabs" role="group" aria-label="Position">${['flex', 'QB', 'RB', 'WR', 'TE'].map(k => `<a href="#rankings-${k.toLowerCase()}" ${k === (flex ? 'flex' : pos) ? 'aria-current="true"' : ''}><span>${k === 'flex' ? 'Flex' : k}</span></a>`).join('')}</div></div></div>
     <div class="podium">${top.map(pod).join('')}</div>
-    <div class="w"><div class="views" role="group" aria-label="View"><button data-do="view" aria-pressed="${!st.table}">Tiers</button><button data-do="view" data-b="1" aria-pressed="${!!st.table}">All stats</button><p>${rows.length} players, PPR scoring</p></div>
-    ${st.table ? grid('rankings', rows, cols, p => mine(p.id) ? 'class="mine"' : '') + KEY : ladder(rows)}<p class="note">Stats run through ${UPTO}. Players who are out this week are left out. Expected points come from recent scoring and the score, using weights fitted on the 2022 to 2024 seasons. The score is our own calculation. ${flex ? 'Efficiency is yards per pass play for receivers and tight ends, and success rate for backs. ' : ''}${SOURCE}</p></div>`;
+    <div class="w"><div class="views" role="group" aria-label="View">${[['', 'Tiers'], ['1', 'Six stats'], ['adv', 'Advanced']].map(([k, t]) => `<button data-do="view" data-b="${k}" aria-pressed="${(st.table || '') === k}">${t}</button>`).join('')}<p>${rows.length} players<span class="et">, PPR scoring</span></p></div>
+    ${st.table === 'adv' ? `<p class="how">${UPTO.replace('Week ', 'Weeks 1 to ')}. Colors show the rank at his own position. Plain numbers are a role or too few plays to rank.</p>${grid('adv', rows, [cols[0], ['proj', 'Exp<span class="et">ected</span>', p => p.proj, p => `<b class="fig">${p.proj.toFixed(1)}</b>`], ...DEEP.columns(flex ? 'flex' : pos)], p => mine(p.id) ? 'class="mine"' : '')}${KEY}` : st.table ? grid('rankings', rows, cols, p => mine(p.id) ? 'class="mine"' : '') + KEY : ladder(rows)}<p class="note">Stats run through ${UPTO}. Players who are out this week are left out. Expected points come from recent scoring and the score, using weights fitted on the 2022 to 2024 seasons. The score is our own calculation. ${flex ? 'Efficiency is yards per pass play for receivers and tight ends, and success rate for backs. ' : ''}${SOURCE}</p></div>`;
 };
 const OPP = {}; for (const g of Object.values(GAMES)) { OPP[g.away] = 'at ' + g.home; OPP[g.home] = 'vs ' + g.away }
 const foeOf = t => OPP[t].slice(3), easy = (t, pos) => { const v = Object.values(ALLOWED[pos]), r = 1 + v.filter(x => x > ALLOWED[pos][t]).length; return { r, pct: 1 - (r - 1) / (v.length - 1), v: ALLOWED[pos][t] } };
@@ -387,7 +389,7 @@ PAGES.home = () => {
   <div class="w two"><div class="bar"><h2>Good matchups this week</h2><a class="more" href="#matchups">See all</a></div><div class="soft">${['QB', 'RB', 'WR', 'TE'].map(k => best(k)[0]).map(q => `<a href="#player-${q.id}">${photo(q, 1)}<span><b>${q.name}</b>${versus(q)}, ${status(q)}<small>${TEAMS[foe(q)][0]} allows ${soft(q).v.toFixed(1)} a game to ${GROUP[q.pos]}, ${nth(soft(q).r)} easiest of 32</small></span></a>`).join('')}</div></div>`;
 };
 PAGES.about = () => crumbs('How the score works', `The ${BRAND.score} is our own calculation, from 0 to 100.`) + `<div class="w prose"><p>${RULES.replace('\n\n', '</p><p>')}</p><h2>The six stats and what they can add or take away</h2><div class="scroll"><table class="t"><thead><tr><th class="l">Position</th><th class="l">Stats, with the most points each can move the score</th></tr></thead>${Object.keys(GROUP).map(k => `<tr><td class="l">${ONE[k]}</td><td class="l wrap">${STATS[k].map((d, i) => `${d.name} ${WEIGHTS[k][i]}`).join(', ')}</td></tr>`).join('')}</table></div>
-  <h2>Where the data comes from</h2><p>Stats and plays come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> under CC BY 4.0. Snap counts come from Pro Football Reference via nflverse. We combined and summarised them. The six stats run through ${UPTO} of ${INFO.season}, and scores run through ${INFO.scores}. Injury reports can change right up to kickoff, so check them before you set a real lineup.</p><h2 id="credits">Photo credits</h2><p>The photos come from Wikimedia Commons and are free to use with credit. Each one is cropped to the same shape, with the background removed. Some show a player with a former team or in college. Players without a free photo get a portrait in team colours. This site is not connected with the NFL or its clubs.</p><ul class="credits">${Object.entries(PHOTOS).filter(([i]) => PLAYERS[i]).map(([i, f]) => `<li>${link(PLAYERS[i])}: <a href="${f.page}">${esc(f.by)}</a>, ${f.terms ? `<a href="${f.terms}">${f.license}</a>` : f.license}</li>`).join('')}</ul></div>`;
+  <h2>Where the data comes from</h2><p>Stats and plays come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> under CC BY 4.0. Snap counts come from Pro Football Reference via nflverse. Drops, blitzes, contested catches and risky throws were charted by <a href="https://ftndata.com">FTN Data</a>, via nflverse, under CC BY-SA 4.0, and our advanced stats file is shared under the same license. We combined and summarised them. The six stats run through ${UPTO} of ${INFO.season}, and scores run through ${INFO.scores}. Injury reports can change right up to kickoff, so check them before you set a real lineup.</p><h2 id="credits">Photo credits</h2><p>The photos come from Wikimedia Commons and are free to use with credit. Each one is cropped to the same shape, with the background removed. Some show a player with a former team or in college. Players without a free photo get a portrait in team colours. This site is not connected with the NFL or its clubs.</p><ul class="credits">${Object.entries(PHOTOS).filter(([i]) => PLAYERS[i]).map(([i, f]) => `<li>${link(PLAYERS[i])}: <a href="${f.page}">${esc(f.by)}</a>, ${f.terms ? `<a href="${f.terms}">${f.license}</a>` : f.license}</li>`).join('')}</ul></div>`;
 
 function swap(inn) {
   const q = PLAYERS[inn], r = rivalFor(q); if (!r || slotOf(inn)) return;
@@ -437,7 +439,7 @@ function find() {
 }
 const ACT = { ...leagues.act,
   next: () => next(), rest: () => next(true), q: b => ask(b.textContent), open: b => open(b.dataset.b), swap: b => swap(b.dataset.in),
-  cmp: b => add({ t: 'cmp', b: b.dataset.b }),
+  cmp: b => add({ t: 'cmp', b: b.dataset.b }), deep: () => { add({ t: 'deep' }); sync() }, todeep: () => $('.deep').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }),
   face: b => { const { a, b: other } = b.dataset; st.versus[a] = other; open(a); if (view !== 'player') show(); add({ t: 'cmp', b: other }) },
   actual: () => { const p = player(); add({ t: 'say', text: `${p.name} scored ${p.actual.toFixed(1)} points in ${WEEK}. We expected ${p.proj.toFixed(1)} and the call was ${callOf(p.score)}.` }) },
   step: b => { const i = +b.dataset.i, e = [...document.querySelectorAll(`[data-card="${i}"]`)].at(-1); if (e) { const l = logOf(pid), k = l.findLastIndex(m => m.t === 'stat' && m.i === i); l.push(...l.splice(k, 1)); $('#log').append(e); reveal(e); sync() } else if (i === seen(pid)) next(); else { add({ t: 'stat', i }); sync() } },
