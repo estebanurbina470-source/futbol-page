@@ -13,7 +13,7 @@ Open `index.html` in a browser. There is nothing to install or build. Typed open
 ## Files
 
 - `js/data.js`: the name, scoring rules, team colours and stat explanations.
-- `js/leagues.js`: accounts and leagues with friends. Until `LIVE.hosts` names a web address it runs as a preview that saves in the browser only. On those addresses it uses Supabase through `js/vendor/supabase.js` (supabase-js 2.121.0, MIT).
+- `js/leagues.js`: accounts and leagues with friends. On the addresses in `LIVE.hosts` it uses Supabase through `js/vendor/supabase.js` (supabase-js 2.121.0, MIT). Anywhere else it is a preview that saves in the browser only.
 - `supabase/migrations/`: the database, with the rules for who can see and change what.
 - `js/photos.js` and `img/players/`: player photos and their credits.
 - `js/stats.js`: players, stats and scores, made by `tools/export.py`.

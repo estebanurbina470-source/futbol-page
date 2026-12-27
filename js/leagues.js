@@ -3,7 +3,7 @@
    same functions. deviceCloud keeps its data in this browser only, so the screens can be tried without an account.
    liveCloud uses Supabase, set up by supabase/migrations/0001_leagues.sql, on the hosts listed in LIVE. */
 // The publishable key is meant to be public: the database rules decide who can read what.
-const LIVE = { hosts: [], url: 'https://atmwcbvoqjhatieclzow.supabase.co', key: 'sb_publishable_WzwruJSLqlKWP2559RkXhQ_c27kuUVY' };
+const LIVE = { hosts: ['estebanurbina470-source.github.io'], url: 'https://atmwcbvoqjhatieclzow.supabase.co', key: 'sb_publishable_WzwruJSLqlKWP2559RkXhQ_c27kuUVY' };
 const SCORING = { ppr: ['PPR', '1 point per catch'], half: ['Half PPR', 'Half a point per catch'], standard: ['Standard', 'No points for catches'] };
 const SIZES = [8, 10, 12, 14], CLOCKS = { 30: '30 seconds', 60: '1 minute', 90: '90 seconds', 28800: '8 hours' };
 const LEAGUE_SLOTS = 'QB, 2 RB, 2 WR, TE, flex and 6 bench';
