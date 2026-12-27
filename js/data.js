@@ -1,7 +1,7 @@
 /* Names, scoring and explanations. The players, stats and games are in stats.js. */
 
 // Change the name of the product here.
-const BRAND = { name: 'Downfield', day: 'Sunday, December 21, 2025', week: 'Week 16, 2025' };
+const BRAND = { name: 'Downfield', day: 'Sunday, December 21, 2025', short: 'Dec 21, 2025', week: 'Week 16, 2025' };
 
 // PPR scoring. Live points and the maths shown beside each play come from this.
 const SCORING = { passYd: .04, passTd: 4, int: -2, rushYd: .1, rec: 1, recYd: .1, td: 6, fum: -2 };
@@ -14,6 +14,15 @@ const TEAMS = {
   JAX: ['Jacksonville', '#00677a', '#d7a94b'], DEN: ['Denver', '#f0561d', '#12264d'],
   ATL: ['Atlanta', '#b3142b', '#ffffff'], ARI: ['Arizona', '#9b1c3c', '#ffffff'],
   PIT: ['Pittsburgh', '#1c1f22', '#ffc72c'], DET: ['Detroit', '#0a7cc0', '#dfe5ea'],
+  NE: ['New England', '#12294d', '#c8102e'], BAL: ['Baltimore', '#33258c', '#d8b354'],
+  KC: ['Kansas City', '#d3202f', '#ffc72c'], TEN: ['Tennessee', '#3f86c9', '#12294d'],
+  MIN: ['Minnesota', '#54299a', '#ffc72c'], NYG: ['New York', '#1a3f94', '#ffffff'],
+  NYJ: ['New York', '#15573f', '#ffffff'], NO: ['New Orleans', '#a08d5b', '#14110f'],
+  TB: ['Tampa Bay', '#b5121b', '#3a3632'], CAR: ['Carolina', '#0b85c8', '#14110f'],
+  GB: ['Green Bay', '#1d5a3c', '#ffc72c'], CHI: ['Chicago', '#12203f', '#d9531e'],
+  PHI: ['Philadelphia', '#0b4c52', '#c3ccd3'], WAS: ['Washington', '#5f1719', '#ffc72c'],
+  LA: ['Los Angeles', '#17479e', '#ffd23f'], SEA: ['Seattle', '#16324f', '#7bd143'],
+  SF: ['San Francisco', '#a81212', '#c5a869'], IND: ['Indianapolis', '#123a78', '#ffffff'],
   LV: ['Las Vegas', '#24282b', '#b9c1c6'], HOU: ['Houston', '#12304f', '#f0545c'],
 };
 

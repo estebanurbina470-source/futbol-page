@@ -273,7 +273,7 @@ function team() {
 }
 function swap(inn) {
   const q = PLAYERS[inn], r = rivalFor(q); if (!r || slotOf(inn)) return;
-  st.lineup[slotOf(r.id).id] = inn; store.set('lineup-2025', st.lineup);
+  st.lineup[slotOf(r.id).id] = inn; store.set('lineup-2025', st.lineup); strip();
   if (view === 'team') { team(); rail(); chips() } else { add({ t: 'say', text: `Done. ${q.name} starts and ${r.name} goes to your bench. That changes your expected total by ${signed(+(q.proj - r.proj).toFixed(1))} points.` }); refresh() }
 }
 
@@ -289,25 +289,56 @@ function playOne() {
   const e = PLAYS[at++]; if (!e) return;
   const g = GAMES[e.g]; Object.assign(g, { clock: e.clock, ball: e.ball, spot: e.spot });
   g.score = e.score;
+  for (const [id, a, h, clock] of e.also) Object.assign(GAMES[id], { score: [a, h], clock });
   for (const [id, l] of Object.entries(e.add)) for (const [k, v] of Object.entries(l)) (LINES[id] ??= {})[k] = (LINES[id][k] || 0) + v;
   feed.unshift(e); scores();
 }
-function scores() { $('#navpts').textContent = myTotal().toFixed(1); rail(); if (view === 'live') live(); if (view === 'team') { const y = $('#team').scrollTop, f = document.activeElement?.dataset?.b; team(); $('#team').scrollTop = y; if (f) $(`#team [data-b="${f}"]`)?.focus() } }
+function scores() { strip(); $('#navpts').textContent = myTotal().toFixed(1); rail(); if (view === 'live') live(); if (view === 'team') { const y = $('#team').scrollTop, f = document.activeElement?.dataset?.b; team(); $('#team').scrollTop = y; if (f) $(`#team [data-b="${f}"]`)?.focus() } }
+/* The score strip on every screen. Only cells that changed are redrawn, so scroll and focus stay put. */
+const inPlay = g => g.live || g.early;
+const cellOf = {};
+function cell(id, g) {
+  const mine = g.live ? starters().filter(i => PLAYERS[i].game === id) : [], got = sum(mine.map(i => pts(LINES[i])));
+  const side = (t, i) => `<span class="${g.final && g.score[i] < g.score[1 - i] ? 'lost' : ''}"><b>${t}</b>${g.score ? `<b>${g.score[i]}</b>` : ''}</span>`;
+  const st = g.time ? (g.day ? g.day + ' ' : '') + g.time.replace(' ET', '') : (g.day ? g.day + ' ' : '') + g.clock;
+  return `<button data-do="game" data-b="${id}" class="${inPlay(g) ? 'on' : ''}" aria-label="${TEAMS[g.away][0]} ${g.score?.[0] ?? ''} at ${TEAMS[g.home][0]} ${g.score?.[1] ?? ''}, ${st}"><em>${st}${mine.length ? `<i>You ${got.toFixed(1)}</i>` : ''}</em>${side(g.away, 0)}${side(g.home, 1)}</button>`;
+}
+function strip() {
+  const box = $('#strip');
+  for (const [id, g] of Object.entries(GAMES).sort(([, a], [, b]) => rankGame(a) - rankGame(b))) {
+    const html = cell(id, g), was = cellOf[id], sc = String(g.score);
+    if (was?.html === html) continue;
+    const old = box.querySelector(`[data-b="${id}"]`), focus = old && old === document.activeElement;
+    if (old) old.outerHTML = html; else box.insertAdjacentHTML('beforeend', html);
+    const el = box.querySelector(`[data-b="${id}"]`); if (focus) el.focus({ preventScroll: true });
+    if (was && was.sc !== sc && !calm) el.animate([{ background: '#ffd12b', color: '#06170f' }, { background: '#ffd12b', color: '#06170f', offset: .35 }, {}], 1800);
+    cellOf[id] = { html, sc };
+  }
+}
+const rankGame = g => g.live ? 0 : g.early ? 1 : g.final ? 4 : g.day ? 3 : 2;
+function openGame(id) {
+  go('live'); if (view !== 'live') show();
+  const el = document.getElementById('g-' + id); if (!el) return;
+  el.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+  if (!calm) el.animate([{ background: '#ffd12b66' }, { background: 'transparent' }], 1600);
+}
+const gameRow = (id, g) => `<div class="game" id="g-${id}"><div class="sc" style="font-size:24px"><span>${TEAMS[g.away][0]}</span>${g.score ? `<span>${g.score[0]}</span>` : ''}<span class="clk">${g.day ? g.day + ', ' : ''}${g.time || g.clock}</span>${g.score ? `<span>${g.score[1]}</span>` : ''}<span>${TEAMS[g.home][0]}</span></div>${(m => m ? `<div class="mine" style="margin-top:8px">${m}</div>` : '')(Object.values(PLAYERS).filter(p => gameOf(p) === g).map(p => `<span>${last(p)} <b>${slotOf(p.id) ? 'starting' : 'on your bench'}</b></span>`).join(''))}</div>`;
+const gameList = (title, test) => `<h2>${title}</h2>${Object.entries(GAMES).filter(([, g]) => test(g)).map(([id, g]) => gameRow(id, g)).join('')}`;
 function live() {
   const a = +myTotal().toFixed(1), b = +foeTotal().toFixed(1), was = seenLive, now = feed[0], fresh = now && was.play !== at,
     hero = now && Object.keys(now.add).find(i => starters().includes(i)), score = now && Object.entries(now.add).find(([, l]) => l.td || l.passTd),
     star = PLAYERS[hero] || PLAYERS[starters().find(i => locked(PLAYERS[i]))], foe = RIVALS[now && Object.keys(now.add).find(i => RIVALS[i])] || Object.values(RIVALS)[0], mineTd = score && starters().includes(score[0]);
   const over = at >= PLAYS.length, box = $('#live'), keep = document.activeElement?.id;
   box.innerHTML = `<div class="onturf arena"><div class="back">${stadium(1280, 300, 'lv', innerWidth > 700 ? [.35, .65] : [])}</div><div class="wrap"><div class="versus"><div><h2>Your team</h2><div id="mine" class="num ${a >= b ? 'lead' : ''}">${a.toFixed(1)}</div></div><div class="duo"><div>${portrait(star, mineTd ? 'cheer' : BY_POS[star.pos], 150, { ball: !mineTd, air: star.pos === 'WR' && !mineTd ? 10 : 0 })}${portrait({ pos: foe[1], num: foe[4] }, score && !mineTd ? 'cheer' : BY_POS[foe[1]], 150, { ball: true, air: 0 })}</div><p>${score ? `<b>Touchdown, ${mineTd ? last(PLAYERS[score[0]]) : RIVALS[score[0]]?.[0]}</b>` : ''}${a === b ? 'Tied' : `${a > b ? 'Ahead' : 'Behind'} by ${Math.abs(a - b).toFixed(1)}`}</p></div><div><h2>${RIVAL}</h2><div id="theirs" class="num ${b > a ? 'lead' : ''}">${b.toFixed(1)}</div></div></div><div class="swing"><i id="swing" style="width:${100 * a / (a + b)}%"></i><i></i></div></div></div>
-  <div class="wrap livegrid"><section><h2>Games</h2>${Object.entries(GAMES).filter(([, g]) => g.live).map(([gid, g]) => { const mine = starters().map(i => PLAYERS[i]).filter(p => gameOf(p) === g);
-    return `<div class="game"><div class="sc"><span>${TEAMS[g.away][0]}</span><span>${g.score[0]}</span><span class="clk">${g.clock}</span><span>${g.score[1]}</span><span>${TEAMS[g.home][0]}</span></div>
+  <div class="wrap livegrid"><section><h2>Your games</h2>${Object.entries(GAMES).filter(([, g]) => g.live).map(([gid, g]) => { const mine = starters().map(i => PLAYERS[i]).filter(p => gameOf(p) === g);
+    return `<div class="game" id="g-${gid}"><div class="sc"><span>${TEAMS[g.away][0]}</span><span>${g.score[0]}</span><span class="clk">${g.clock}</span><span>${g.score[1]}</span><span>${TEAMS[g.home][0]}</span></div>
       <div class="strip" style="--a:${TEAMS[g.away][1]};--h:${TEAMS[g.home][1]}" role="img" aria-label="${TEAMS[g.ball][0]} has the ball"><svg data-g="${gid}" style="left:${8.333 + g.spot * .83333}%" viewBox="0 0 28 20">${BALL}</svg></div>
       <div class="mine"><span class="dim">${g.clock === 'Halftime' ? 'Second half next' : TEAMS[g.ball][0] + ' ball'}</span>${mine.map(p => `<span>${last(p)} <b>${pts(LINES[p.id]).toFixed(1)}</b></span>`).join('')}</div></div>` }).join('')}</section>
   <section><div class="bar"><h2>What each play did for you</h2><button class="btn" id="pause" data-do="${over ? 'again' : 'pause'}">${over ? 'Replay' : playing ? 'Pause' : 'Resume'}</button></div>
     ${feed.map(e => { const ids = Object.keys(e.add), m = ids.filter(i => starters().includes(i)), o = ids.filter(i => RIVALS[i]), g = GAMES[e.g], tot = sum(m.map(i => pts(e.add[i]))) - sum(o.map(i => pts(e.add[i])));
       return `<div class="play"><p><b>${esc(e.text)}</b></p><span class="num ${tot < 0 ? 'them' : ''}">${tot ? (tot > 0 ? '+' : '−') + Math.abs(tot).toFixed(1) : '0'}</span><p class="dim small">${[...m, ...o].map(i => `${PLAYERS[i] ? last(PLAYERS[i]) : `${RIVALS[i][0]} (${RIVAL})`}: ${maths(e.add[i])}`).join('. ') || 'No one in your matchup scored on this play'}. ${TEAMS[g.away][0]} at ${TEAMS[g.home][0]}, ${e.clock}</p>${m[0] ? `<button class="ask" data-do="go" data-b="${m[0]}">Break down ${last(PLAYERS[m[0]])}</button>` : ''}</div>` }).join('')}
     <p class="note">Real third-quarter plays from ${BRAND.day}, one every 7 seconds. The right-hand number is the change in your lead. ${CREDIT}</p></section>
-  <section><h2>Later today</h2>${Object.values(GAMES).filter(g => !g.live).map(g => `<div class="game"><div class="sc" style="font-size:24px"><span>${TEAMS[g.away][0]} at ${TEAMS[g.home][0]}</span><span class="clk" style="margin-right:0">${g.time}</span></div><div class="mine" style="margin-top:8px">${Object.values(PLAYERS).filter(p => gameOf(p) === g).map(p => `<span>${last(p)} <b>${slotOf(p.id) ? 'starting' : 'on your bench'}</b></span>`).join('')}</div></div>`).join('')}</section></div>`;
+  <section>${gameList('Other games on now', g => g.early)}${gameList('Coming up', g => g.time)}${gameList('Final', g => g.final)}</section></div>`;
   if (keep) document.getElementById(keep)?.focus();
   // Move from the last state shown to this one, only when a new play has come in.
   if (fresh && was.play && !calm) {
@@ -343,12 +374,15 @@ const ACT = {
   go: b => { $('#pick').close(); breakdown(b.dataset.b) }, swap: b => swap(b.dataset.in),
   cmp: b => add({ t: 'cmp', a: b.dataset.a, b: b.dataset.b }), pick: () => { $('#find').value = ''; find(); $('#pick').showModal() },
   actual: b => { const p = PLAYERS[b.dataset.a], hit = p.actual >= p.proj; add({ t: 'say', text: `${p.name} scored ${p.actual.toFixed(1)} points that day. We expected ${p.proj.toFixed(1)} and the call was ${call(p.end)}. ${hit ? 'He beat the number.' : 'He came in under it.'}` }) },
+  game: b => openGame(b.dataset.b),
   step: b => { const i = +b.dataset.i, p = player(); while (seen(p.id) <= i) next(); const c = document.querySelectorAll(`[data-card="${p.id}-${i}"]`); reveal(c[c.length - 1]) },
   pause: () => { playing = !playing; live() }, again,
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) ACT[b.dataset.do](b) });
 $('#ask').addEventListener('submit', e => { e.preventDefault(); const v = $('#q').value; if (busy) return; $('#q').value = ''; ask(v) });
 $('#find').addEventListener('input', find);
+$('#prev').addEventListener('click', () => $('#strip').scrollBy({ left: -480, behavior: calm ? 'auto' : 'smooth' }));
+$('#more').addEventListener('click', () => $('#strip').scrollBy({ left: 480, behavior: calm ? 'auto' : 'smooth' }));
 $('#shut').addEventListener('click', () => $('#pick').close());
 addEventListener('hashchange', show);
 const fieldSize = new ResizeObserver(() => { if (st.log.length) { drawField(); drawBowl() } }); fieldSize.observe($('#field'));
@@ -356,8 +390,10 @@ const fieldSize = new ResizeObserver(() => { if (st.log.length) { drawField(); d
 const state = () => ({ st, typed: $('#q').value });
 function boot(d) {
   $('#brand').innerHTML = ballSvg + BRAND.name;
+  $('#when').innerHTML = `<b>${ballSvg}${BRAND.name}</b><strong>Replay</strong><span>${BRAND.short}</span>`;
   const saved = store.get('lineup-2025');
   if (saved && SLOTS.every(s => PLAYERS[saved[s.id]]?.pos === s.pos) && new Set(Object.values(saved)).size === SLOTS.length) st.lineup = saved;
+  strip();
   $('#navpts').textContent = myTotal().toFixed(1);
   show();
   if (d?.st?.log?.length) { Object.assign(st, d.st); $('#q').value = d.typed || ''; const l = st.log; st.log = []; for (const m of l) add(m, false); ballAt = player().path[seen(st.pid)]; refresh(); $('#log').scrollTop = 1e6 }

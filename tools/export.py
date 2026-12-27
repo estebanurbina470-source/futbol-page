@@ -113,7 +113,7 @@ for gid in LIVE:
         kick = after[after.play_type.isin(['extra_point']) | (after.two_point_attempt == 1)].head(1) if q.touchdown == 1 else after.head(0)
         end = kick.iloc[0] if len(kick) else q
         y = q.yardline_100 - (0 if made else q.yards_gained)
-        plays.append(dict(g=gid, at=q.quarter_seconds_remaining, clock=f'Q3 {q.time.lstrip("0") if not q.time.startswith("00") else q.time[1:]}', ball=q.posteam, spot=int(100 - y if q.posteam == away else y), text=words(q), score=[int(end.total_away_score), int(end.total_home_score)], add=g))
+        plays.append(dict(g=gid, at=q.quarter_seconds_remaining, left=q.quarter_seconds_remaining, clock=f'Q3 {q.time.lstrip("0") if not q.time.startswith("00") else q.time[1:]}', ball=q.posteam, spot=int(100 - y if q.posteam == away else y), text=words(q), score=[int(end.total_away_score), int(end.total_home_score)], add=g))
 plays.sort(key=lambda p: -p.pop('at'))
 # The play lines must add up to the official weekly points.
 for pid, k in ids.items():
@@ -122,11 +122,28 @@ for pid, k in ids.items():
         got = sum(SC[a] * v for a, v in full.get(k, {}).items())
         print(k, 'from plays', round(got, 2), 'official', round(wk.ppr, 2))
         assert abs(got - wk.ppr) < .01, k
-for p in players.values():
-    if p['game'] not in games:
-        x = b[b.game_id == p['game']].iloc[0]
-        h, m = map(int, x.start_time.split(', ')[1].split(':')[:2])
-        games[p['game']] = dict(away=x.away_team, home=x.home_team, time=f"{h - 12}:{m // 5 * 5:02d} PM ET")
+# Every other game that week. The replay stands at the third quarter of the early Sunday games.
+week = b[b.week == WEEK].sort_values('order_sequence')
+state = lambda x: dict(score=[int(x.total_away_score.iloc[-1]), int(x.total_home_score.iloc[-1])])
+early = []
+for gid, x in sorted(week.groupby('game_id'), key=lambda g: pd.to_datetime(g[1].start_time.iloc[0], format='%m/%d/%y, %H:%M:%S')):
+    if gid in games: continue
+    f, when = x.iloc[0], pd.to_datetime(x.start_time.iloc[0], format='%m/%d/%y, %H:%M:%S')
+    g = dict(away=f.away_team, home=f.home_team)
+    if when.day == 21 and when.hour == 13:
+        g.update(early=True, clock='Halftime', **state(x[x.qtr <= 2])); early.append(gid)
+    elif when.day < 21:
+        g.update(final=True, clock='Final/OT' if x.qtr.max() > 4 else 'Final', day=when.strftime('%a'), score=[int(f.away_score), int(f.home_score)])
+    else:
+        g.update(time=f"{when.hour - 12}:{when.minute // 5 * 5:02d} PM ET", **({} if when.day == 21 else {'day': when.strftime('%a')}))
+    games[gid] = g
+for p in plays:
+    now = p.pop('left')
+    p['also'] = []
+    for gid in early:
+        x = week[(week.game_id == gid) & ((week.qtr < 3) | ((week.qtr == 3) & (week.quarter_seconds_remaining >= now)))]
+        l = x.iloc[-1]
+        p['also'].append([gid, *state(x)['score'], f"Q3 {int(l.quarter_seconds_remaining) // 60}:{int(l.quarter_seconds_remaining) % 60:02d}" if l.qtr == 3 else 'Halftime'])
 out = dict(POOLS=pools, PLAYERS={ids[k]: v for k, v in players.items()}, RIVALS=rivals, GAMES=games, LINES={v: lines.get(v, {}) for k, v in ids.items() if (rivals.get(v) or players.get(k, {}).get('game') in LIVE)}, PLAYS=plays)
 js = '/* Made by tools/export.py. Real 2025 season stats as they stood before Week 16, and real third-quarter plays.\n   Data: nflverse (CC BY 4.0). Snap counts: FTN Data via nflverse (CC BY-SA 4.0). */\n'
 for k, v in out.items():
