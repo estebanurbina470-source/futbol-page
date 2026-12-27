@@ -60,7 +60,8 @@ for name in RIVALS:
     q = s[(s.player_display_name == name) & (s.week == WEEK)].iloc[0]
     x = part[(part.nflverse_game_id == q.game_id) & part.offense_players.fillna('').str.contains(q.player_id)].iloc[-1]
     ids[q.player_id] = last(name).lower()
-    rivals[ids[q.player_id]] = [last(name), q.position, q.team, q.game_id]
+    num = int(x.offense_numbers.split(';')[x.offense_players.split(';').index(q.player_id)])
+    rivals[ids[q.player_id]] = [last(name), q.position, q.team, q.game_id, num]
 
 
 def gains(q):

@@ -54,10 +54,10 @@ const when = p => gameOf(p).live ? 'Playing now' : gameOf(p).time;
 const rankText = s => s.d.pool === 'defenses' ? `${nth(s.rank)} easiest of ${s.n} defenses` : `${nth(s.rank)} of ${s.n} ${POOL[Object.keys(STATS).find(k => STATS[k].includes(s.d))]}`;
 
 /* ---------- Drawing ---------- */
-const BALL = '<path d="M0 10C5 2 23 2 28 10 23 18 5 18 0 10Z" fill="#a5512a"/><path d="M2.500 7C8 1.800 20 1.800 25.500 7 19 5 9 5 2.500 7Z" fill="#cf7a4c"/><path d="M9 10h10M11 8v4M14 8v4M17 8v4" stroke="#fff" stroke-width="1.400"/>';
+const BALL = BALL_ART;
 const ballSvg = '<svg viewBox="0 0 28 20" aria-hidden="true">' + BALL + '</svg>';
-const jersey = (team, num, size = 44) => { const [, c, t] = TEAMS[team];
-  return `<svg class="jersey" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><path d="M20 6 4 15l5 17 8-3v29q15 4 30 0V29l8 3 5-17L44 6q-12 9-24 0Z" fill="${c}"/><path d="M47 29v29q-6 2-12 2V11q5-1 9-5l16 9-5 17Z" fill="#000" opacity=".16"/><path d="M20 6q12 9 24 0l3 2q-15 12-30 0ZM5.500 20.500l1.800 5.500 9-4-1-5.500ZM58.500 20.500 56.700 26l-9-4 1-5.500Z" fill="${t}"/><text x="32" y="47" text-anchor="middle" font-size="27" style="font-family:var(--head);font-weight:800" fill="#fff" stroke="#0006" stroke-width="2.500" paint-order="stroke">${num}</text></svg>` };
+const jersey = (p, size = 44) => { const [c, t] = KIT[p.pos];
+  return `<svg class="jersey" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><path d="M20 6 4 15l5 17 8-3v29q15 4 30 0V29l8 3 5-17L44 6q-12 9-24 0Z" fill="${c}"/><path d="M47 29v29q-6 2-12 2V11q5-1 9-5l16 9-5 17Z" fill="#000" opacity=".16"/><path d="M20 6q12 9 24 0l3 2q-15 12-30 0Z" fill="${t}"/><text x="32" y="47" text-anchor="middle" font-size="27" style="font-family:var(--head);font-weight:800" fill="#fff" stroke="#0006" stroke-width="2.500" paint-order="stroke">${p.num}</text></svg>` };
 
 const st = { pid: 'jeanty', log: [], step: {}, lineup: { ...LINEUP } };
 const player = () => PLAYERS[st.pid];
@@ -79,7 +79,7 @@ function drawField() {
   for (let y = 0; y <= 100; y += 5) s += line(y, '#fff', y % 50 ? y % 10 ? .5 : 1.2 : 2.5);
   if (W > 500) for (let y = 1; y < 100; y++) if (y % 5) for (const d of [.36, .66]) s += `<path d="M${X(y, d)} ${Y(d)}L${X(y, d + .05)} ${Y(d + .05)}" stroke="#fff" opacity=".55"/>`;
   for (let y = 10; y < 100; y += W > 500 ? 10 : 20) s += `<text x="${X(y, .1)}" y="${Y(.08)}" text-anchor="middle" fill="#fff" opacity=".8" font-size="${W > 500 ? 26 : 16}" style="font-family:var(--head);font-weight:800">${y > 50 ? 100 - y : y}</text>`;
-  s += quad(-10, 110, 'url(#lit)') + line(START, '#ffd12b', 4) + `<text x="${X(START, 1)}" y="13" text-anchor="middle" font-size="14" font-weight="700" fill="#ffd12b">Start line</text>`;
+  s += quad(-10, 110, 'url(#lit)') + line(START, '#ffd12b', 4);
   const fs = clamp(W / 32, 15, 36), zone = (y, t, a, c) => `<text transform="translate(${X(y, .47)} ${Y(.47)}) rotate(${a})" text-anchor="middle" dominant-baseline="central" font-size="${fs}" fill="${c}" style="font-family:var(--head);font-weight:800">${t}</text>`;
   s += zone(-5, 'SIT', -90, '#fff') + zone(105, 'START', 90, '#2b2200');
   const base = Y(.5);
@@ -87,36 +87,46 @@ function drawField() {
     const a = p.path[i - 1], b = p.path[i], x1 = X(a, .5), x2 = X(b, .5), h = clamp(Math.abs(x2 - x1) * .7, 12, H * .3), up = b >= a ? -1 : 1, now = i === n;
     s += `<path ${now ? 'id="arc" pathLength="1"' : ''} d="M${x1} ${base}Q${(x1 + x2) / 2} ${base + up * h * (up > 0 ? .8 : 1.5)} ${x2} ${base}" fill="none" stroke="${up < 0 ? '#fff' : '#ff9d6b'}" stroke-width="${now ? 4 : 2.5}" stroke-linecap="round" opacity="${now ? 1 : .65}"/><circle cx="${x1}" cy="${base}" r="4" fill="#fff"/>`;
   }
-  s += `<g id="ball"><ellipse cx="14" cy="21" rx="12" ry="3" fill="#000" opacity=".35"/>${BALL}</g>`;
+  s += `<path id="trail" fill="none" stroke-width="7" stroke-linecap="round" opacity=".55"/><g id="man"></g><text x="${X(START, 1)}" y="13" text-anchor="middle" font-size="14" font-weight="700" fill="#ffd12b" stroke="#06170f" stroke-width="4" paint-order="stroke">Start line</text>`;
   el.setAttribute('viewBox', `0 0 ${W} ${H}`); el.innerHTML = s;
-  el.setAttribute('aria-label', `Football field. The ball is ${where(p.path[n]).toLowerCase()}. Past the yellow line, 10 yards beyond midfield, means start.`);
-  const ball = $('#ball'), arc = $('#arc'), k = clamp(W / 700, .8, 1.35);
-  const put = (x, y) => ball.setAttribute('transform', `translate(${x - 14 * k} ${y - 12 * k}) scale(${k})`);
+  el.setAttribute('aria-label', `${p.name} on a football field, ${where(p.path[n]).toLowerCase()}. Past the yellow line, 10 yards beyond midfield, means start.`);
+  const man = $('#man'), arc = $('#arc'), k = clamp(W / 1150, .62, 1.06), goal = p.path[n], done = n === 6;
+  const put = (yard, pose, o = {}) => man.innerHTML = `<g transform="translate(${X(yard, .5)} ${base + 5}) scale(${k})"><ellipse rx="24" ry="5" fill="#000" opacity=".4"/>${figure(p.pos, p.num, pose, { ball: true, ...o })}</g>`;
+  const rest = () => { const c = call(p.end); put(goal, done ? { Start: 'cheer', Sit: 'wait', 'Toss-up': 'wait' }[c] : 'ready', { ball: !done, air: 0 }); ballAt = goal; $('#trail').removeAttribute('d'); arc?.removeAttribute('stroke-dasharray') };
   cancelAnimationFrame(anim);
-  const goal = p.path[n];
-  if (arc && ballAt !== goal && !calm && !document.hidden) {
-    const len = arc.getTotalLength(), t0 = performance.now();
-    arc.setAttribute('stroke-dasharray', '1 1'); 
-    const tick = t => { const q = clamp((t - t0) / 800, 0, 1), e = 1 - (1 - q) ** 3, pt = arc.getPointAtLength(e * len);
-      arc.setAttribute('stroke-dashoffset', 1 - e); put(pt.x, pt.y);
-      if (q < 1) anim = requestAnimationFrame(tick); else { arc.removeAttribute('stroke-dasharray'); ballAt = goal } };
-    tick(t0);
-  } else { put(X(goal, .5), base); ballAt = goal }
+  if (!arc || ballAt === goal || calm || document.hidden) return rest();
+  const from = ballAt, t0 = performance.now(), time = 700 + Math.abs(goal - from) * 45, strides = 1 + Math.abs(goal - from) / 6;
+  arc.setAttribute('stroke-dasharray', '1 1');
+  $('#trail').setAttribute('stroke', goal > from ? '#fff' : '#ff9d6b');
+  const tick = t => {
+    const u = clamp((t - t0) / time, 0, 1), e = u < .5 ? 2 * u * u : 1 - 2 * (1 - u) ** 2, y = from + (goal - from) * e;
+    arc.setAttribute('stroke-dashoffset', 1 - e);
+    $('#trail').setAttribute('d', `M${X(from + (y - from) * .35, .5)} ${base + 3}H${X(y, .5)}`);
+    put(y, stride(goal > from ? e * strides : -e * strides, true));
+    if (u < 1) anim = requestAnimationFrame(tick); else { rest(); if (done && call(p.end) === 'Start') confetti($('#stage'), X(goal, .5) / W * 100) }
+  };
+  tick(t0);
 }
+const confetti = (box, x = 50) => { if (calm) return;
+  const c = ['#ffd12b', '#ffffff', '#ff9d6b', '#5fd0a0', '#8fb8ff'];
+  for (let i = 0; i < 60; i++) { const d = document.createElement('i'); d.className = 'bit'; d.style.cssText = `left:${x}%;background:${c[i % 5]}`; box.append(d);
+    const a = (Math.random() - .5) * 2.6, v = 70 + Math.random() * 190; 
+    d.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: `translate(${Math.sin(a) * v}px,${-Math.cos(a) * v}px) rotate(${v * 3}deg)`, opacity: 1, offset: .35, easing: 'ease-in' }, { transform: `translate(${Math.sin(a) * v * 1.5}px,${90 + v * .3}px) rotate(${v * 7}deg)`, opacity: 0 }], { duration: 1500 + Math.random() * 900, easing: 'ease-out' }).onfinish = () => d.remove() } };
+function drawBowl() { const b = $('#bowl'), w = b.clientWidth, h = b.clientHeight; if (w && b.dataset.s !== w + 'x' + h) { b.dataset.s = w + 'x' + h; b.innerHTML = stadium(w, h, 'st', w > 600 ? [.475, .72] : [.63]) } }
 
 function drawStage() {
   const p = player(), n = seen(p.id), y = p.path[n], done = n === p.stats.length;
-  $('#who').innerHTML = `${jersey(p.team, p.num, 78)}<div><h1>${p.name}</h1><p><span class="long">${{ WR: 'Receiver', RB: 'Running back', TE: 'Tight end', QB: 'Quarterback' }[p.pos]}, ${TEAMS[p.team][0]} </span>${fixture(p)}. ${when(p).replaceAll(' ', '\u00a0')}. <button class="swapp" data-do="pick">Change player</button></p></div>
+  $('#who').innerHTML = `${jersey(p, 78)}<div><h1>${p.name}</h1><p><span class="long">${{ WR: 'Receiver', RB: 'Running back', TE: 'Tight end', QB: 'Quarterback' }[p.pos]}, ${TEAMS[p.team][0]} </span>${fixture(p)}. ${when(p).replaceAll(' ', '\u00a0')}. <button class="swapp" data-do="pick">Change player</button></p></div>
     <div class="call"><div class="num">${done ? call(y) : n ? y >= START ? 'Leaning start' : y < SIT ? 'Leaning sit' : 'Too early' : 'Kickoff'}</div><p>${where(y)}</p></div>`;
   $('#steps').innerHTML = p.stats.map((s, i) => `<button data-do="step" data-i="${i}" class="${i === n - 1 ? 'now' : ''}" ${i === n - 1 ? 'aria-current="step"' : ''}><b>${i < n ? signed(s.yds) : '–'}</b>${s.d.name}</button>`).join('');
   const now = $('#steps .now'); if (now) $('#steps').scrollLeft = now.offsetLeft - 90;
-  drawField();
+  drawField(); drawBowl();
 }
 
 /* One picture per kind of stat. */
 function picture(p, s) {
   const { d, raw, v } = s;
-  if (d.chart === 'ticks') return `<div class="tick" role="img" aria-label="On the field for ${s.text} of plays">${Array.from({ length: 100 }, (_, i) => `<i class="${i < Math.round(v) ? 'on' : ''}"></i>`).join('')}</div><p class="cap">Each mark is 1 of every 100 plays. He was on for ${raw[0]} of ${raw[1]}, ${s.span}.</p>`;
+  if (d.chart === 'ticks') return `<div class="tick" role="img" aria-label="On the field for ${s.text} of plays">${Array.from({ length: 100 }, (_, i) => `<i style="--i:${i}" class="${i < Math.round(v) ? 'on' : ''}"></i>`).join('')}</div><p class="cap">Each mark is 1 of every 100 plays. He was on for ${raw[0]} of ${raw[1]}, ${s.span}.</p>`;
   if (d.chart === 'shares') { const rows = [[last(p), raw[0]], ...raw.slice(1)], big = Math.max(...rows.map(r => r[1]));
     return `<div class="bars">${rows.map(([a, c], i) => `<div class="${i ? '' : 'hit'}"><span>${a}</span><i style="width:${100 * c / big}%"></i><span>${c}</span></div>`).join('')}</div><p class="cap">Team ${d.count}, ${s.span}.</p>` }
   if (d.chart === 'strip') { const all = [...s.pool, v], lo = Math.min(...all), hi = Math.max(...all), m = avg(all), x = q => 3 + 94 * (q - lo) / (hi - lo), bins = {};
@@ -157,7 +167,8 @@ function verdict(p) {
   const lead = { Start: `Start ${p.name}`, Sit: `Sit ${p.name}`, 'Toss-up': `${p.name} is a toss-up` }[c];
   const why = `${up.d.name} helped most (${signed(up.yds)})${dn.yds < 0 ? `, and ${dn.d.name.toLowerCase()} cost the most (${signed(dn.yds)})` : `. No stat cost him yards`}. The drive ended ${where(p.end).toLowerCase()}.`;
   const move = r && (s ? r.proj > p.proj && p.end < r.end : p.proj > r.proj && p.end > r.end);
-  return `<article class="verdict onturf"><h2>${lead}</h2><p>${why}</p>
+  const pose = { Start: 'cheer', Sit: 'bench', 'Toss-up': 'wait' }[c];
+  return `<article class="verdict onturf"><div class="hero">${portrait(p, pose, 190)}</div><h2>${lead}</h2><p>${why}</p>
     <div class="range"><i style="left:${at(p.proj)}%"></i><span style="left:0"><b>${p.low.toFixed(1)}</b>Bad day</span><span style="left:${at(p.proj)}%"><b>${p.proj.toFixed(1)} pts</b>Expected</span><span style="left:100%"><b>${p.high.toFixed(1)}</b>Big day</span></div>
     <div class="row">${locked(p) ? `<button class="btn go" data-do="live">See ${last(p)} live</button>` : r ? `<button class="btn go" data-do="cmp" data-a="${p.id}" data-b="${r.id}">Compare with ${last(r)}</button>` : ''}${move ? `<button class="btn" data-do="swap" data-in="${s ? r.id : p.id}">Start ${last(s ? r : p)} instead</button>` : ''}<button class="btn" data-do="actual" data-a="${p.id}">What really happened?</button></div></article>`;
 }
@@ -165,7 +176,7 @@ function duel(a, b) {
   const w = a.proj === b.proj ? null : a.proj > b.proj ? a : b, l = w === a ? b : a, same = a.pos === b.pos;
   const side = (s, o, c) => `<div class="side ${c} ${s.pct > o.pct ? 'win' : ''}"><i style="width:calc((100% - 62px) * ${Math.max(.03, s.pct).toFixed(3)})"></i><span>${s.text}</span></div>`;
   const inn = w && !slotOf(w.id) && rivalFor(w) === l ? `<div class="row" style="padding-top:14px"><button class="btn go" data-do="swap" data-in="${w.id}">Start ${last(w)} over ${last(l)}</button></div>` : '';
-  return `<article class="duel"><div class="hd"><div>${jersey(a.team, a.num, 52)}<h3>${a.name}</h3></div><span></span><div>${jersey(b.team, b.num, 52)}<h3>${b.name}</h3></div></div>
+  return `<article class="duel"><div class="hd"><div>${portrait(a, BY_POS[a.pos], 96, { ball: true, air: a.pos === 'WR' ? 10 : 0 })}<h3>${a.name}</h3></div><span></span><div>${portrait(b, BY_POS[b.pos], 96, { ball: true, air: b.pos === 'WR' ? 10 : 0 })}<h3>${b.name}</h3></div></div>
     ${same ? a.stats.map((s, i) => `<div>${side(s, b.stats[i], 'l')}<span class="mid">${s.d.name}</span>${side(b.stats[i], s, '')}</div>`).join('') : ''}
     <div><div class="side l ${w === a ? 'win' : ''}"><span class="num" style="font-size:30px">${a.proj.toFixed(1)}</span></div><span class="mid">Expected points</span><div class="side ${w === b ? 'win' : ''}"><span class="num" style="font-size:30px">${b.proj.toFixed(1)}</span></div></div>
     <p style="padding-top:8px">${w ? `${w.name} projects ${(w.proj - l.proj).toFixed(1)} points higher.` : 'They project the same.'} ${same ? `${last(w || a)} is ahead on ${(w || a).stats.filter((s, i) => s.pct > l.stats[i].pct).length} of 6 stats. Longer bars mean a better rank, not a bigger number.` : 'They play different positions, so only points compare fairly.'}</p>${inn}</article>`;
@@ -245,16 +256,17 @@ The user is looking at ${player().name}. Their lineup: ${Object.values(st.lineup
 ${Object.values(PLAYERS).map(p => `${p.name} (${p.pos}, ${TEAMS[p.team][0]} ${fixture(p)}, ${locked(p) ? `live, ${pts(LINES[p.id]).toFixed(1)} points so far` : when(p)}, ${slotOf(p.id) ? 'starting' : 'bench'}): ${p.stats.map(s => `${s.d.name} ${s.text} (${rankText(s)})`).join('; ')}. Expected ${p.proj.toFixed(1)}, range ${p.low.toFixed(1)} to ${p.high.toFixed(1)}. Call: ${call(p.end)}.`).join('\n')}`;
 
 /* ---------- Lists and team ---------- */
-const row = (p, end, act = 'go') => `<button class="pl" data-do="${act}" data-b="${p.id}" ${p.id === st.pid ? 'aria-current="true"' : ''}>${jersey(p.team, p.num, 42)}<span><b>${p.name}</b><span class="dim small">${p.pos}, ${fixture(p)}</span></span><span class="end">${end}</span></button>`;
+const row = (p, end, act = 'go') => `<button class="pl" data-do="${act}" data-b="${p.id}" ${p.id === st.pid ? 'aria-current="true"' : ''}>${jersey(p, 42)}<span><b>${p.name}</b><span class="dim small">${p.pos}, ${fixture(p)}</span></span><span class="end">${end}</span></button>`;
 const CREDIT = `Real stats before ${BRAND.week}. Data: nflverse (CC BY 4.0). Snap counts: FTN Data via nflverse (CC BY-SA 4.0).`;
 const calls = p => seen(p.id) === 6 ? call(p.end) : `<span class="dim small">${seen(p.id) ? `${seen(p.id)} of 6` : 'Not yet'}</span>`;
 function rail() {
   $('#rail').innerHTML = `<h2>Still to decide</h2>${undecided().map(p => row(p, calls(p))).join('')}<h2>Your players live</h2>${Object.values(st.lineup).map(i => PLAYERS[i]).filter(locked).map(p => row(p, `<span class="num">${pts(LINES[p.id]).toFixed(1)}</span>`, 'live')).join('')}<p class="note">${CREDIT}</p>`;
 }
+const POSE_LINEUP = { QB: 'throw', RB: 'ready', WR: 'ready', TE: 'block' };
 function team() {
   const p = SLOTS.map(s => [s, PLAYERS[st.lineup[s.id]]]), tot = sum(p.map(([, q]) => locked(q) ? Math.max(q.proj, pts(LINES[q.id])) : q.proj));
-  $('#team').innerHTML = `<div class="teamgrid"><div class="onturf"><h1>Your lineup</h1><p>Expected total ${tot.toFixed(1)} points. Tap a player to break him down.</p>
-    <div id="form">${p.map(([s, q]) => `<button data-do="go" data-b="${q.id}" style="left:${s.x}%;top:${s.y}%">${jersey(q.team, q.num, 74)}<span><b>${last(q)}</b>${s.label}, ${locked(q) ? `${pts(LINES[q.id]).toFixed(1)} live` : q.proj.toFixed(1)}</span></button>`).join('')}</div></div>
+  $('#team').innerHTML = `<div class="teamgrid"><div class="onturf"><div class="back">${stadium(800, 150, 'tm', innerWidth > 700 ? [.4, .66] : [.62])}</div><h1>Your lineup</h1><p>Expected total ${tot.toFixed(1)} points. Tap a player to break him down.</p>
+    <div id="form">${p.map(([s, q]) => `<button data-do="go" data-b="${q.id}" style="left:${s.x}%;top:${s.y}%">${portrait(q, POSE_LINEUP[q.pos], 104, { ball: q.pos === 'QB' })}<span><b>${last(q)}</b>${s.label}, ${locked(q) ? `${pts(LINES[q.id]).toFixed(1)} live` : q.proj.toFixed(1)}</span></button>`).join('')}</div></div>
     <div class="bench"><h2>On your bench</h2>${Object.values(PLAYERS).filter(q => !slotOf(q.id)).map(q => { const r = rivalFor(q), d = r && q.proj - r.proj;
       return row(q, `<span class="num">${q.proj.toFixed(1)}</span>`) + (r ? `<button class="btn" data-do="swap" data-in="${q.id}">Start over ${last(r)} (${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(1)})</button>` : `<p class="dim small" style="margin-bottom:14px">No open ${q.pos} slot. Your starter’s game has begun.</p>`) }).join('')}
     <p class="note">Numbers are expected points. Players in live games are locked. Kicker and defense are left out of this prototype. ${CREDIT}</p></div></div>`;
@@ -282,11 +294,14 @@ function playOne() {
 }
 function scores() { $('#navpts').textContent = myTotal().toFixed(1); rail(); if (view === 'live') live(); if (view === 'team') { const y = $('#team').scrollTop, f = document.activeElement?.dataset?.b; team(); $('#team').scrollTop = y; if (f) $(`#team [data-b="${f}"]`)?.focus() } }
 function live() {
-  const a = +myTotal().toFixed(1), b = +foeTotal().toFixed(1), over = at >= PLAYS.length, box = $('#live'), keep = document.activeElement?.id;
-  box.innerHTML = `<div class="onturf"><div class="wrap"><div class="versus"><div><h2>Your team</h2><div class="num ${a >= b ? 'lead' : ''}">${a.toFixed(1)}</div></div><p style="padding-bottom:12px">${a === b ? 'Tied' : `${a > b ? 'Ahead' : 'Behind'} by ${Math.abs(a - b).toFixed(1)}`}</p><div><h2>${RIVAL}</h2><div class="num ${b > a ? 'lead' : ''}">${b.toFixed(1)}</div></div></div><div class="swing"><i style="width:${100 * a / (a + b)}%"></i><i></i></div></div></div>
-  <div class="wrap livegrid"><section><h2>Games</h2>${Object.values(GAMES).filter(g => g.live).map(g => { const mine = starters().map(i => PLAYERS[i]).filter(p => gameOf(p) === g);
+  const a = +myTotal().toFixed(1), b = +foeTotal().toFixed(1), was = seenLive, now = feed[0], fresh = now && was.play !== at,
+    hero = now && Object.keys(now.add).find(i => starters().includes(i)), score = now && Object.entries(now.add).find(([, l]) => l.td || l.passTd),
+    star = PLAYERS[hero] || PLAYERS[starters().find(i => locked(PLAYERS[i]))], foe = RIVALS[now && Object.keys(now.add).find(i => RIVALS[i])] || Object.values(RIVALS)[0], mineTd = score && starters().includes(score[0]);
+  const over = at >= PLAYS.length, box = $('#live'), keep = document.activeElement?.id;
+  box.innerHTML = `<div class="onturf arena"><div class="back">${stadium(1280, 300, 'lv', innerWidth > 700 ? [.35, .65] : [])}</div><div class="wrap"><div class="versus"><div><h2>Your team</h2><div id="mine" class="num ${a >= b ? 'lead' : ''}">${a.toFixed(1)}</div></div><div class="duo"><div>${portrait(star, mineTd ? 'cheer' : BY_POS[star.pos], 150, { ball: !mineTd, air: star.pos === 'WR' && !mineTd ? 10 : 0 })}${portrait({ pos: foe[1], num: foe[4] }, score && !mineTd ? 'cheer' : BY_POS[foe[1]], 150, { ball: true, air: 0 })}</div><p>${score ? `<b>Touchdown, ${mineTd ? last(PLAYERS[score[0]]) : RIVALS[score[0]]?.[0]}</b>` : ''}${a === b ? 'Tied' : `${a > b ? 'Ahead' : 'Behind'} by ${Math.abs(a - b).toFixed(1)}`}</p></div><div><h2>${RIVAL}</h2><div id="theirs" class="num ${b > a ? 'lead' : ''}">${b.toFixed(1)}</div></div></div><div class="swing"><i id="swing" style="width:${100 * a / (a + b)}%"></i><i></i></div></div></div>
+  <div class="wrap livegrid"><section><h2>Games</h2>${Object.entries(GAMES).filter(([, g]) => g.live).map(([gid, g]) => { const mine = starters().map(i => PLAYERS[i]).filter(p => gameOf(p) === g);
     return `<div class="game"><div class="sc"><span>${TEAMS[g.away][0]}</span><span>${g.score[0]}</span><span class="clk">${g.clock}</span><span>${g.score[1]}</span><span>${TEAMS[g.home][0]}</span></div>
-      <div class="strip" style="--a:${TEAMS[g.away][1]};--h:${TEAMS[g.home][1]}" role="img" aria-label="${TEAMS[g.ball][0]} has the ball"><svg style="left:${8.333 + g.spot * .83333}%" viewBox="0 0 28 20">${BALL}</svg></div>
+      <div class="strip" style="--a:${TEAMS[g.away][1]};--h:${TEAMS[g.home][1]}" role="img" aria-label="${TEAMS[g.ball][0]} has the ball"><svg data-g="${gid}" style="left:${8.333 + g.spot * .83333}%" viewBox="0 0 28 20">${BALL}</svg></div>
       <div class="mine"><span class="dim">${g.clock === 'Halftime' ? 'Second half next' : TEAMS[g.ball][0] + ' ball'}</span>${mine.map(p => `<span>${last(p)} <b>${pts(LINES[p.id]).toFixed(1)}</b></span>`).join('')}</div></div>` }).join('')}</section>
   <section><div class="bar"><h2>What each play did for you</h2><button class="btn" id="pause" data-do="${over ? 'again' : 'pause'}">${over ? 'Replay' : playing ? 'Pause' : 'Resume'}</button></div>
     ${feed.map(e => { const ids = Object.keys(e.add), m = ids.filter(i => starters().includes(i)), o = ids.filter(i => RIVALS[i]), g = GAMES[e.g], tot = sum(m.map(i => pts(e.add[i]))) - sum(o.map(i => pts(e.add[i])));
@@ -294,7 +309,18 @@ function live() {
     <p class="note">Real third-quarter plays from ${BRAND.day}, one every 7 seconds. The right-hand number is the change in your lead. ${CREDIT}</p></section>
   <section><h2>Later today</h2>${Object.values(GAMES).filter(g => !g.live).map(g => `<div class="game"><div class="sc" style="font-size:24px"><span>${TEAMS[g.away][0]} at ${TEAMS[g.home][0]}</span><span class="clk" style="margin-right:0">${g.time}</span></div><div class="mine" style="margin-top:8px">${Object.values(PLAYERS).filter(p => gameOf(p) === g).map(p => `<span>${last(p)} <b>${slotOf(p.id) ? 'starting' : 'on your bench'}</b></span>`).join('')}</div></div>`).join('')}</section></div>`;
   if (keep) document.getElementById(keep)?.focus();
+  // Move from the last state shown to this one, only when a new play has come in.
+  if (fresh && was.play && !calm) {
+    const run = (el, from, to) => { const t0 = performance.now(), f = t => { if (!el.isConnected) return; const u = clamp((t - t0) / 700, 0, 1); el.textContent = (from + (to - from) * (1 - (1 - u) ** 3)).toFixed(1); if (u < 1) requestAnimationFrame(f) }; f(t0) };
+    run($('#mine'), was.a, a); run($('#theirs'), was.b, b);
+    $('#swing').animate([{ width: 100 * was.a / (was.a + was.b) + '%' }, { width: 100 * a / (a + b) + '%' }], { duration: 700, easing: 'ease-out' });
+    const dot = $(`#live [data-g="${now.g}"]`); dot.animate([{ left: 8.333 + was.spots[now.g] * .83333 + '%' }, { left: dot.style.left }], { duration: 900, easing: 'ease-in-out' });
+    $('#live .play').animate([{ opacity: 0, transform: 'translateY(-14px)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'ease-out' });
+    if (mineTd) confetti($('#live .arena'));
+  }
+  seenLive = { play: at, a, b, spots: Object.fromEntries(Object.entries(GAMES).map(([k, g]) => [k, g.spot])) };
 }
+let seenLive = {};
 const start0 = JSON.stringify([LINES, GAMES]);
 function again() { const [l, g] = JSON.parse(start0); for (const k in LINES) LINES[k] = l[k]; for (const k in GAMES) Object.assign(GAMES[k], g[k]); at = 0; feed = []; playing = true; playOne(); }
 setInterval(() => { if (playing && !document.hidden) playOne() }, 7000);
@@ -325,7 +351,7 @@ $('#ask').addEventListener('submit', e => { e.preventDefault(); const v = $('#q'
 $('#find').addEventListener('input', find);
 $('#shut').addEventListener('click', () => $('#pick').close());
 addEventListener('hashchange', show);
-const fieldSize = new ResizeObserver(() => { if (st.log.length) drawField() }); fieldSize.observe($('#field'));
+const fieldSize = new ResizeObserver(() => { if (st.log.length) { drawField(); drawBowl() } }); fieldSize.observe($('#field'));
 
 const state = () => ({ st, typed: $('#q').value });
 function boot(d) {

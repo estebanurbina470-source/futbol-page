@@ -6,7 +6,7 @@ const BRAND = { name: 'Downfield', day: 'Sunday, December 21, 2025', week: 'Week
 // PPR scoring. Live points and the maths shown beside each play come from this.
 const SCORING = { passYd: .04, passTd: 4, int: -2, rushYd: .1, rec: 1, recYd: .1, td: 6, fum: -2 };
 
-// City, main colour, trim colour. No club logos are used.
+// City, and flat colours for its end zone on the live screen. No club logos or uniforms are used.
 const TEAMS = {
   CIN: ['Cincinnati', '#f2561d', '#14110f'], MIA: ['Miami', '#00808a', '#f7772e'],
   LAC: ['Los Angeles', '#1289d8', '#ffd23f'], DAL: ['Dallas', '#17335f', '#c3ccd3'],

@@ -14,6 +14,7 @@ Open `index.html` in a browser. There is nothing to install or build. Typed open
 - `js/stats.js`: players, stats and plays, made by `tools/export.py`. A licensed data feed would replace this.
 - `tools/`: works out the six stats from nflverse files.
 - `js/app.js`: rankings, the start or sit call, the field and charts, the chat, the lineup and the live screen.
+- `js/art.js`: the player figures and stadium. Original drawings, coloured by position, with no real uniforms, logos or likenesses.
 - `css/site.css`: the design, with colours and fonts at the top.
 
 ## Data credit
