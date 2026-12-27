@@ -13,6 +13,7 @@ Open `index.html` in a browser. There is nothing to install or build. Typed open
 ## Files
 
 - `js/data.js`: the name, scoring rules, team colours, photo list and stat explanations.
+- `tools/stats.py` works out the six stats and the score. `tools/check.py` tests the score on a season. The weights were fitted on 2022 to 2024; on 2025, which was kept out, the score ranked 61.9% of same-position pairs right against 61.3% for a six-game average.
 - `js/stats.js`: players, stats and plays, made by `tools/export.py`. A licensed data feed would replace this.
 - `tools/`: works out the six stats from nflverse files.
 - `js/app.js`: the score, charts, analyst chat, pages and live scores.

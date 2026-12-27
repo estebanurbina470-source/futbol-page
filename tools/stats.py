@@ -7,18 +7,20 @@ import numpy as np
 import pandas as pd
 
 POOL = {'WR': 64, 'RB': 48, 'TE': 32, 'QB': 32}
-KEYS = ['snaps', 'share', 'eff', 'red', 'matchup', 'form']
-WEIGHT = {  # the most yards each stat can move the ball
-    'WR': [7, 14, 9, 8, 9, 6], 'TE': [7, 14, 9, 8, 9, 6], 'RB': [7, 14, 8, 9, 9, 6], 'QB': [8, 12, 9, 8, 9, 6]}
+KEYS = ['snaps', 'share', 'eff', 'red', 'outlook', 'form']
+# The most yards each stat can move the ball. Fitted on Weeks 7 to 18 of 2022 to 2024 only; see tools/check.py.
+WEIGHT = {
+    'QB': [2, 13, 2, 4, 19, 13], 'RB': [17, 2, 2, 2, 10, 20], 'WR': [5, 9, 11, 6, 6, 16], 'TE': [14, 14, 6, 2, 9, 8]}
+HALF = 6  # a game this many games ago counts half as much toward form
 
 
-def load(folder):
-    s = pd.read_csv(f'{folder}/stats_player_week_2025.csv.gz', low_memory=False)
+def load(folder, year=2025):
+    s = pd.read_csv(f'{folder}/stats_player_week_{year}.csv.gz', low_memory=False)
     s = s[(s.season_type == 'REG') & s.position.isin(POOL)].copy()
-    b = pd.read_csv(f'{folder}/play_by_play_2025.csv.gz', low_memory=False)
+    b = pd.read_csv(f'{folder}/play_by_play_{year}.csv.gz', low_memory=False)
     b = b[b.season_type == 'REG'].copy()
     plays = b[b.play_type.isin(['pass', 'run']) & (b.two_point_attempt != 1)]
-    part = pd.read_csv(f'{folder}/pbp_participation_2025.csv', low_memory=False, usecols=['nflverse_game_id', 'play_id', 'offense_players'])
+    part = pd.read_csv(f'{folder}/pbp_participation_{year}.csv', low_memory=False, usecols=['nflverse_game_id', 'play_id', 'offense_players'])
     m = plays[['game_id', 'play_id', 'posteam', 'qb_dropback']].merge(part, left_on=['game_id', 'play_id'], right_on=['nflverse_game_id', 'play_id']).dropna(subset=['offense_players'])
     team = m.groupby(['game_id', 'posteam']).size().rename('team_plays')
     m['player_id'] = m.offense_players.str.split(';')
@@ -45,8 +47,19 @@ def load(folder):
         s = s.join(a, on=['game_id', 'player_id'])
     s[[a.name for a in adds]] = s[[a.name for a in adds]].fillna(0)
     s['touch'] = s.carries + s.targets
+    # Points each team was expected to score: the betting total and spread before kickoff (spread_line > 0 favors the home team).
+    g = b.drop_duplicates('game_id')
+    for side, sign in (('home', 1), ('away', -1)):
+        s[side + '_points'] = s.game_id.map(dict(zip(g.game_id, (g.total_line + sign * g.spread_line) / 2)))
+    s['outlook'] = np.where(s.team == s.game_id.map(dict(zip(g.game_id, g.home_team))), s.home_points, s.away_points)
     s['ppr'] = s.fantasy_points_ppr
     return s, b
+
+
+def recent(v):
+    """Average of every game this season, newer games counting more."""
+    k = .5 ** (np.arange(len(v))[::-1] / HALF)
+    return (v.values * k).sum() / k.sum()
 
 
 def before(s, week):
@@ -67,20 +80,21 @@ def before(s, week):
         else:
             r.update(share=g.rushing_yards.mean(), eff=g.passing_yards.sum() / max(1, g.attempts.sum()), red=six.rz_att.sum(), use=six.dropbacks.sum())
         r['snaps'] = six.dropbacks.mean() if pos == 'QB' else 100 * four.snaps.sum() / four.team_plays.sum()
-        r['form'] = six.ppr.mean()
+        r['form'] = recent(g.ppr)
         rows.append(r)
     d = pd.DataFrame(rows)
     d = d[d.groupby('pos').use.rank(ascending=False, method='first') <= d.pos.map(POOL)].copy()
-    opp = s[s.week == week].drop_duplicates('team').set_index('team').opponent_team
+    now = s[s.week == week].drop_duplicates('team').set_index('team')
+    opp = now.opponent_team
     d['opp'] = d.team.map(opp)
     d = d[d.opp.notna()].copy()
     al = allow.sort_values('week').groupby(['opponent_team', 'position']).ppr.apply(lambda x: x.tail(6).mean()).rename('v').reset_index()
     d['matchup'] = [al[(al.opponent_team == o) & (al.position == p)].v.iloc[0] for o, p in zip(d.opp, d.pos)]
+    d['outlook'] = d.team.map(now.outlook)
     d['end'] = 50.0
     for i, k in enumerate(KEYS):
-        if k == 'matchup':
-            pct = np.array([(al[al.position == p].v < v).sum() / 31 for v, p in zip(d.matchup, d.pos)])
-            pct = pct.clip(0, 1)
+        if k == 'outlook':
+            pct = np.array([1 - (now.outlook > v).sum() / (len(now) - 1) for v in d.outlook])
         else:
             c = d.groupby('pos')[k]
             pct = (1 - (c.rank(ascending=False, method='min') - 1) / (c.transform('size') - 1)).values

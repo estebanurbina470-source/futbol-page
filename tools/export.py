@@ -12,12 +12,12 @@ LIVE = ['2025_16_CIN_MIA', '2025_16_LAC_DAL', '2025_16_BUF_CLE']
 folder = sys.argv[1]
 s, b = stats.load(folder)
 d = stats.before(s, WEEK)
-allow = s[s.week < WEEK].groupby(['opponent_team', 'position', 'week']).ppr.sum().reset_index().sort_values('week')
 part = pd.read_csv(f'{folder}/pbp_participation_2025.csv', low_memory=False, usecols=['nflverse_game_id', 'offense_players', 'offense_numbers'])
 last = lambda n: ' '.join(w for w in n.split()[1:] if w not in ('Jr.', 'Sr.', 'II', 'III'))
 r2 = lambda v: round(float(v), 2)
 
-pools = {p: {k: ([r2(v) for v in g[k]] if k != 'matchup' else [r2(v) for v in d.attrs['allow'].query('position == @p').v]) for k in stats.KEYS} for p, g in d.groupby('pos')}
+outlook = [r2(v) for v in s[s.week == WEEK].drop_duplicates('team').outlook]
+pools = {p: {k: ([r2(v) for v in g[k]] if k != 'outlook' else outlook) for k in stats.KEYS} for p, g in d.groupby('pos')}
 throws = b[b.play_type.isin(['pass', 'run']) & (b.pass_attempt == 1) & (b.sack != 1) & (b.two_point_attempt != 1)]
 runs = b[(b.play_type == 'run') & (b.qb_kneel != 1) & (b.two_point_attempt != 1)]
 side = lambda v: {'left': 0, 'middle': 1, 'right': 2}.get(v, 1)
@@ -51,8 +51,7 @@ for r in d.sort_values(['pos', 'end'], ascending=[True, False]).itertuples():
             red += [[int(q.yardline_100), side(q.run_location), int(q.rush_touchdown)] for q in z.itertuples()]
     assert len(red) == r.red, (name, len(red), r.red)
     p['red'] = red
-    a = allow[(allow.opponent_team == r.opp) & (allow.position == r.pos)].tail(6)
-    p['matchup'] = [r2(v) for v in a.ppr]
+    p['outlook'] = r2(r.outlook)
     wk = s[(s.week == WEEK) & (s.player_id == r.player_id)]
     p.update(game=next(g for g in b[b.week == WEEK].game_id.unique() if r.team in g.split('_')[2:]), actual=r2(wk.iloc[0].ppr) if len(wk) else None)
     players[r.player_id] = p

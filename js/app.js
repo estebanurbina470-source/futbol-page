@@ -20,28 +20,30 @@ const ONE = { WR: 'Wide receiver', RB: 'Running back', TE: 'Tight end', QB: 'Qua
 const grade = pct => pct >= .85 ? 1 : pct >= .6 ? 2 : pct >= .4 ? 3 : pct >= .15 ? 4 : 5;
 const WORD = ['', 'Excellent', 'Good', 'Average', 'Below average', 'Poor'];
 
-function readStat(p, d) {
+function readStat(p, d, weight) {
   const raw = p[d.id];
   let v = raw;
   if (d.chart === 'ticks') v = 100 * raw[0] / raw[1];
   if (d.chart === 'shares') v = 100 * raw[0] / (raw[0] + sum(raw.slice(1).map(x => x[1])));
   if (d.chart === 'zone') v = raw.length;
   if (d.chart === 'cols') v = avg(raw);
+  // Every game this season, a game six back counting half as much as the last one.
+  if (d.id === 'form') { const k = p.log.map((_, i) => .5 ** ((p.log.length - 1 - i) / 6)); v = sum(p.log.map((g, i) => g.at(-1) * k[i])) / sum(k) }
   // The group file holds everyone, so take this player out before ranking.
   const pool = [...POOLS[p.pos][d.id]], me = pool.reduce((b, x, i) => Math.abs(x - v) < Math.abs(pool[b] - v) ? i : b, 0);
   pool.splice(me, 1);
   const n = pool.length + 1, rank = 1 + pool.filter(x => x > v + .006).length, pct = 1 - (rank - 1) / (n - 1), g = grade(pct);
-  return { d, raw, v, n, pool, rank, pct, g, span: d.span.replace('last 6', 'last ' + p.form.length), add: Math.round(d.weight * (2 * pct - 1)), tier: g < 3 ? 0 : g === 3 ? 1 : 2, text: v.toFixed(d.dp || 0) + d.unit };
+  return { d, raw, v, n, weight, pool, rank, pct, g, span: d.span.replace('last 6', 'last ' + p.form.length), add: Math.round(weight * (2 * pct - 1)), tier: g < 3 ? 0 : g === 3 ? 1 : 2, text: v.toFixed(d.dp || 0) + d.unit };
 }
 for (const [id, p] of Object.entries(PLAYERS)) {
   p.id = id;
-  p.stats = STATS[p.pos].map(d => readStat(p, d));
+  p.stats = STATS[p.pos].map((d, i) => readStat(p, d, WEIGHTS[p.pos][i]));
   p.path = [50];
   for (const s of p.stats) p.path.push(clamp(p.path.at(-1) + s.add, 4, 96));
   p.score = p.path.at(-1);
   const f = p.form, m = avg(f), dev = Math.sqrt(avg(f.map(x => (x - m) ** 2)));
-  // Expected points: recent average, nudged up to 15% either way by the matchup.
-  p.proj = m * (1 + .15 * (2 * p.stats[4].pct - 1));
+  const [start, form, score] = EXPECT[p.pos];
+  p.proj = start + form * p.stats[5].v + score * p.score;
   p.low = Math.max(0, p.proj - 1.1 * dev); p.high = p.proj + 1.3 * dev;
   p.ppg = avg(p.log.map(g => g.at(-1)));
   p.out = p.actual == null;
@@ -56,7 +58,7 @@ const gameOf = p => GAMES[p.game], foe = p => { const g = gameOf(p); return g.aw
 const versus = p => `${gameOf(p).away === p.team ? 'at' : 'vs'} ${foe(p)}`, fixture = p => `${gameOf(p).away === p.team ? 'at' : 'vs'} ${TEAMS[foe(p)][0]}`;
 const inPlay = g => !!(g.live || g.early), locked = p => !gameOf(p).time;
 const clockOf = g => (g.day ? g.day + ' ' : g.time ? 'Sun ' : '') + (g.time || g.clock);
-const rankText = s => s.d.pool === 'defenses' ? `${nth(s.rank)} easiest of ${s.n} defenses` : `${nth(s.rank)} of ${s.n}`;
+const rankText = s => `${nth(s.rank)} of ${s.n}`;
 const pts = l => sum(Object.entries(l || {}).map(([k, v]) => v * SCORING[k]));
 
 const st = { logs: {}, step: {}, lineup: { ...LINEUP }, sort: { rankings: ['proj', -1], matchups: ['WR', -1] }, versus: {} };
@@ -91,9 +93,9 @@ function picture(p, s) {
     return `<div class="bars">${rows.map(([a, c], i) => `<div class="${i ? '' : 'hit'}"><span>${a}</span><i style="width:${100 * c / big}%"></i><span>${c}</span></div>`).join('')}</div><p class="cap">Team ${d.count}, ${s.span}.</p>` }
   if (d.chart === 'strip') { const all = [...s.pool, v], lo = Math.min(...all), hi = Math.max(...all), m = avg(all), x = q => 3 + 94 * (q - lo) / (hi - lo), bins = {}, near = Math.abs(x(m) - x(v)) < 1;
     const dots = s.pool.map(q => { const b = Math.round(x(q) / 2.7), k = bins[b] = (bins[b] || 0) + 1; return `<circle cx="${b * 2.7}%" cy="${112 - k * 10}" r="4" fill="var(--rest)"/>` }).join('');
-    return `<svg height="142" role="img" aria-label="${me} at ${s.text}, group average ${m.toFixed(d.dp)}">${dots}<line x1="0" x2="100%" y1="113" y2="113" stroke="var(--line2)"/>
+    return `<svg height="142" role="img" aria-label="${d.pool ? TEAMS[p.team][0] : me} at ${s.text}, group average ${m.toFixed(d.dp)}">${dots}<line x1="0" x2="100%" y1="113" y2="113" stroke="var(--line2)"/>
       ${near ? '' : `<line x1="${x(m)}%" x2="${x(m)}%" y1="26" y2="118" stroke="var(--dim)" stroke-dasharray="4 3"/>`}<text x="${clamp(x(m), 12, 88)}%" y="134" text-anchor="middle" fill="var(--dim)">Average ${m.toFixed(d.dp)}</text>
-      <line x1="${x(v)}%" x2="${x(v)}%" y1="24" y2="113" stroke="var(--mark)" stroke-width="2"/><circle cx="${x(v)}%" cy="102" r="7" fill="var(--mark)" stroke="var(--bg)" stroke-width="2"/><text x="${x(v)}%" y="14" text-anchor="${x(v) > 75 ? 'end' : x(v) < 25 ? 'start' : 'middle'}" font-weight="700" fill="var(--ink)">${me} ${s.text}</text></svg><p class="cap">Each dot is one of ${s.n} ${GROUP[p.pos]}, ${s.span}. Further right is better.</p>` }
+      <line x1="${x(v)}%" x2="${x(v)}%" y1="24" y2="113" stroke="var(--mark)" stroke-width="2"/><circle cx="${x(v)}%" cy="102" r="7" fill="var(--mark)" stroke="var(--bg)" stroke-width="2"/><text x="${x(v)}%" y="14" text-anchor="${x(v) > 75 ? 'end' : x(v) < 25 ? 'start' : 'middle'}" font-weight="700" fill="var(--ink)">${d.pool ? TEAMS[p.team][0] : me} ${s.text}</text></svg><p class="cap">Each dot is one of ${s.n} ${d.pool || GROUP[p.pos]}, ${s.span}. Further right is better.</p>` }
   if (d.chart === 'zone') { const tot = raw.length, hit = raw.filter(r => r[2]).length, deep = d.near || 20, X = y => 13 + 84 * y / deep;
     let t = ''; for (let y = 0; y <= deep; y += 5) t += `<line x1="${X(y)}%" x2="${X(y)}%" y1="0" y2="120" stroke="var(--line2)" stroke-width="${y ? 1 : 3}"/><text x="${X(y)}%" y="138" text-anchor="middle" fill="var(--dim)">${y || 'Goal'}</text>`;
     // The offense moves left here, so its left side is at the bottom. Within a side, dots are only spread apart.
@@ -104,7 +106,7 @@ function picture(p, s) {
   return `<svg height="136" role="img" aria-label="Game by game: ${raw.join(', ')}. Group average ${m.toFixed(1)}">${raw.map((q, i) => { const c = (i + .5) * w, y = 112 - h(q);
     return `<g><title>${raw.length - i === 1 ? 'Last game' : raw.length - i + ' games ago'}: ${q.toFixed(1)}</title><rect x="${c - w / 2}%" y="0" width="${w}%" height="112" fill="transparent"/><rect x="${c - 4}%" y="${y}" width="8%" height="${h(q)}" fill="var(--mark)"/><text x="${c}%" y="${y - 6}" text-anchor="middle" font-weight="600" fill="var(--ink)">${d.id === 'snaps' ? q : q.toFixed(1)}</text></g>` }).join('')}
     <line x1="0" x2="80%" y1="${112 - h(m)}" y2="${112 - h(m)}" stroke="var(--dim)" stroke-dasharray="4 3"/><text x="81.500%" y="${112 - h(m) - 2}" fill="var(--dim)">Average</text><text x="81.500%" y="${112 - h(m) + 14}" fill="var(--dim)">${m.toFixed(1)}</text>
-    <line x1="0" x2="80%" y1="112" y2="112" stroke="var(--line2)"/><text x="2%" y="131" fill="var(--dim)">${raw.length} games ago</text><text x="${raw.length * w - 1}%" y="131" text-anchor="end" fill="var(--dim)">Last game</text></svg>${d.id === 'matchup' ? `<p class="cap">What ${TEAMS[foe(p)][0]} allowed to all ${GROUP[p.pos]} in each of its last ${raw.length} games.</p>` : `<p class="cap">Oldest game first.</p>`}`;
+    <line x1="0" x2="80%" y1="112" y2="112" stroke="var(--line2)"/><text x="2%" y="131" fill="var(--dim)">${raw.length} games ago</text><text x="${raw.length * w - 1}%" y="131" text-anchor="end" fill="var(--dim)">Last game</text></svg><p class="cap">Oldest game first.${d.id === 'form' ? ` The bars are his last ${raw.length} games. The ${s.text.replace(' pts', '')} counts all ${p.log.length} he has played.` : ''}</p>`;
 }
 const range = p => { const top = Math.max(p.high, 1) * 1.05, x = v => 100 * v / top;
   return `<div class="range"><div class="rail"><i style="left:${x(p.low)}%;right:${100 - x(p.high)}%"></i><b style="left:${x(p.proj)}%"></b></div><p><span><b>${p.low.toFixed(1)}</b> bad day</span><span><b>${p.high.toFixed(1)}</b> big day</span></p></div>` };
@@ -112,10 +114,10 @@ const range = p => { const top = Math.max(p.high, 1) * 1.05, x = v => 100 * v / 
 /* ---------- Analyst ---------- */
 let pid = LINEUP.rb1;
 const player = () => PLAYERS[pid], logOf = id => st.logs[id] ??= [], seen = id => st.step[id] || 0;
-const statEntry = (p, i) => { const s = p.stats[i], opp = s.d.pool === 'defenses';
+const statEntry = (p, i) => { const s = p.stats[i], e = s.d.pool && easy(foe(p), p.pos);
   return `<article class="stat" data-card="${i}"><header><h3>${s.d.name}</h3><b class="num">${s.text}</b>${chip(s.g, WORD[s.g])}<span class="of">${i + 1} of 6</span></header>
     ${picture(p, s)}
-    <dl><dt>What it is</dt><dd>${s.d.what}</dd><dt>Is it good?</dt><dd>${opp ? `${TEAMS[foe(p)][0]} is the ${rankText(s)} for ${GROUP[p.pos]}.` : `${last(p)} ranks ${rankText(s)} ${GROUP[p.pos]}.`} That moves his score by ${signed(s.add)}, to ${p.path[i + 1]}.</dd><dt>For your lineup</dt><dd>${s.d.means[s.tier]}</dd></dl></article>` };
+    <dl><dt>What it is</dt><dd>${s.d.what}</dd><dt>Is it good?</dt><dd>${e ? `${TEAMS[p.team][0]} ranks ${rankText(s)} teams.` : `${last(p)} ranks ${rankText(s)} ${GROUP[p.pos]}.`} That moves his score by ${signed(s.add)}, to ${p.path[i + 1]}.</dd><dt>For your lineup</dt><dd>${s.d.means[s.tier]}${e ? ` ${TEAMS[foe(p)][0]} has been the ${nth(e.r)} easiest of 32 defenses for ${GROUP[p.pos]}.` : ''}</dd></dl></article>` };
 function verdict(p) {
   const by = [...p.stats].sort((a, b) => b.add - a.add), up = by[0], dn = by.at(-1), r = rivalFor(p), s = slotOf(p.id), c = callOf(p.score);
   const better = r && (s ? r.proj > p.proj && p.score < r.score : p.proj > r.proj && p.score > r.score);
@@ -176,9 +178,9 @@ function named(text) {
   for (const g of Object.values(by)) hit.push(g.sort((a, b) => (b.id === pid) - (a.id === pid) || mine(b.id) - mine(a.id) || b.proj - a.proj)[0]);
   return hit;
 }
-const RULES = `Every player starts at 50, an average player at the position. Each stat adds points when he ranks in the better half of the group and takes points away in the worse half. Role stats such as target share can move the score by up to 14, and recent scoring by only 6, because role says more about next week. From 60 up the call is Start, under 40 it is Sit, and anything between is a toss-up.
+const RULES = `Every player starts at 50, an average player at the position. Each stat adds points when he ranks in the better half of the group and takes points away in the worse half. How much each stat counts depends on the position, and those weights come from three past seasons, 2022 to 2024. From 60 up the call is Start, under 40 it is Sit, and anything between is a toss-up.
 
-We tested it on Weeks 7 to 18 of the 2025 season. Receivers it called Start averaged 14.4 points and Sit averaged 7.6. Running backs: 16.1 and 8.8. Tight ends: 12.8 and 7.6. Quarterbacks: 17.9 and 12.9. That is about as good as going by recent scoring alone, so the weights still need work.`;
+We tested it on Weeks 7 to 18 of the 2025 season. Those games were not used to set the weights. Receivers it called Start averaged 13.9 points and Sit averaged 7.7. Running backs: 16.2 and 8.6. Tight ends: 12.5 and 7.1. Quarterbacks: 18.1 and 12.8. Take any two players at a position: the one with the higher score had the better day 62% of the time. Going by each player’s average over his last six games got 61% right. So the score helps, but only a little, and any single week can surprise you.`;
 let ai, busy = false; // ai: undefined while loading, null if this view can't ask Claude
 const aiReady = (window.claude?.use ? window.claude.use('sample').catch(() => null) : Promise.resolve(null)).then(s => { ai = s; if ($('#chips')) sync(); return s });
 
@@ -250,7 +252,7 @@ PAGES.player = () => {
 const sorted = (rows, cols, [k, dir]) => { const c = cols.find(c => c[0] === k) || cols[2]; return [...rows].sort((a, b) => { const x = c[2](a), y = c[2](b); return dir * (typeof x === 'string' ? x.localeCompare(y) : x - y) }) };
 const grid = (name, rows, cols, attrs = () => '') => { const [k, dir] = st.sort[name];
   return `<div class="scroll"><table class="t big" data-t="${name}"><thead><tr><th scope="col" class="no">#</th>${cols.map(c => `<th scope="col" class="${c[4] || ''}" ${k === c[0] ? `aria-sort="${dir < 0 ? 'descending' : 'ascending'}"` : ''}><button data-do="sort" data-t="${name}" data-k="${c[0]}">${c[1]}</button></th>`).join('')}</tr></thead><tbody>${sorted(rows, cols, st.sort[name]).map((r, i) => `<tr ${attrs(r)}><td class="no">${i + 1}</td>${cols.map(c => `<td class="${c[4] || ''}">${c[3](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` };
-const SHORT = { snaps: 'Snaps', share: 'Share', eff: 'Eff.', red: 'Red zone', matchup: 'Matchup', form: 'Form' };
+const SHORT = { snaps: 'Snaps', share: 'Share', eff: 'Eff.', red: 'Red zone', outlook: 'Team pts', form: 'Form' };
 PAGES.rankings = pos => {
   const flex = !GROUP[pos], rows = READY.filter(p => flex ? p.pos !== 'QB' : p.pos === pos);
   const cols = [['name', 'Player', p => p.name, p => who(p, `${p.pos}, ${p.team}${mine(p.id) ? ', your team' : ''}`), 'l stick'], ['opp', 'Opponent', p => foe(p), p => `${versus(p)}<small>${status(p).replace(' ET', '<span class="et"> ET</span>')}</small>`, 'l'],
@@ -258,17 +260,18 @@ PAGES.rankings = pos => {
     ...[0, 1, 2, 3, 4, 5].map(i => { const d = STATS[flex ? 'WR' : pos][i]; return ['s' + i, flex ? SHORT[d.id] : d.name, p => flex ? p.stats[i].pct : p.stats[i].v, p => chip(p.stats[i].g, p.stats[i].text, `${p.stats[i].d.name}: ${rankText(p.stats[i])}`)] })];
   return crumbs('Week 16 rankings', `${rows.length} players in PPR scoring. ${ALL.length - READY.length} ranked players who did not play in Week 16 are left out.`) +
     `<div class="w"><div class="tabs" role="group" aria-label="Position">${['flex', 'QB', 'RB', 'WR', 'TE'].map(k => `<a href="#rankings-${k.toLowerCase()}" ${k === (flex ? 'flex' : pos) ? 'aria-current="true"' : ''}>${k === 'flex' ? 'Flex' : k}</a>`).join('')}</div>
-    ${grid('rankings', rows, cols, p => mine(p.id) ? 'class="mine"' : '')}${KEY}<p class="note">Expected points are the average of the last six games, moved up to 15% by the matchup. The score is our own calculation. ${flex ? 'Efficiency is yards per pass play for receivers and tight ends, and success rate for backs. ' : ''}${SOURCE}</p></div>`;
+    ${grid('rankings', rows, cols, p => mine(p.id) ? 'class="mine"' : '')}${KEY}<p class="note">Expected points come from recent scoring and the score, using weights fitted on the 2022 to 2024 seasons. The score is our own calculation. ${flex ? 'Efficiency is yards per pass play for receivers and tight ends, and success rate for backs. ' : ''}${SOURCE}</p></div>`;
 };
 const OPP = {}; for (const g of Object.values(GAMES)) { OPP[g.away] = 'at ' + g.home; OPP[g.home] = 'vs ' + g.away }
 const foeOf = t => OPP[t].slice(3), easy = (t, pos) => { const v = Object.values(ALLOWED[pos]), r = 1 + v.filter(x => x > ALLOWED[pos][t]).length; return { r, pct: 1 - (r - 1) / (v.length - 1), v: ALLOWED[pos][t] } };
-const best = pos => READY.filter(p => p.pos === pos && !locked(p) && p.rank < 40).sort((a, b) => a.stats[4].rank - b.stats[4].rank || b.proj - a.proj);
+const soft = p => easy(foe(p), p.pos);
+const best = pos => READY.filter(p => p.pos === pos && !locked(p) && p.rank < 40).sort((a, b) => soft(a).r - soft(b).r || b.proj - a.proj);
 PAGES.matchups = () => {
   const cols = [['team', 'Defense', t => TEAMS[t][0] + t, t => `<b>${TEAMS[t][0]}</b><small>${t}</small>`, 'l stick'], ['faces', 'Faces', t => foeOf(t), t => `${foeOf(t)}<small>${clockOf(Object.values(GAMES).find(g => g.away === t || g.home === t))}</small>`, 'l'],
     ...['QB', 'RB', 'WR', 'TE'].map(k => [k, `vs ${k}`, t => ALLOWED[k][t], t => { const e = easy(t, k); return chip(grade(e.pct), e.v.toFixed(1), `${nth(e.r)} easiest of 32`) }])];
   return crumbs('Matchups', 'Fantasy points each defense has allowed per game to a position, over its last six games.') +
-    `<div class="w side"><div>${grid('matchups', Object.keys(ALLOWED.QB), cols)}<p class="key">${chip(1, 'Easiest')}${chip(3, 'Middle')}${chip(5, 'Hardest')}<span>for the offense</span></p><p class="note">In our test on Weeks 7 to 18, matchup told us very little about how receivers, backs and tight ends scored. Use it to break ties. ${SOURCE}</p></div>
-    <aside><h2>Good matchups still to play</h2>${['QB', 'RB', 'WR', 'TE'].map(k => `<h3>${GROUP[k]}</h3><table class="t">${best(k).slice(0, 3).map(p => `<tr><td class="l">${who(p, `${versus(p)}, ${status(p)}`)}</td><td>${chip(p.stats[4].g, nth(p.stats[4].rank))}</td></tr>`).join('')}</table>`).join('')}</aside></div>`;
+    `<div class="w side"><div>${grid('matchups', Object.keys(ALLOWED.QB), cols)}<p class="key">${chip(1, 'Easiest')}${chip(3, 'Middle')}${chip(5, 'Hardest')}<span>for the offense</span></p><p class="note">Our tests found that these numbers say very little about how a player will do, so they are not part of the score. Use them to break ties. ${SOURCE}</p></div>
+    <aside><h2>Good matchups still to play</h2>${['QB', 'RB', 'WR', 'TE'].map(k => `<h3>${GROUP[k]}</h3><table class="t">${best(k).slice(0, 3).map(p => `<tr><td class="l">${who(p, `${versus(p)}, ${status(p)}`)}</td><td>${chip(grade(soft(p).pct), nth(soft(p).r))}</td></tr>`).join('')}</table>`).join('')}</aside></div>`;
 };
 const livePts = p => LINES[p.id] ? pts(LINES[p.id]).toFixed(1) : '–';
 const myTotal = () => sum(starters().map(i => pts(LINES[i]))), foeTotal = () => sum(RIVALS.map(i => pts(LINES[i])));
@@ -309,7 +312,7 @@ function stories() {
   take(up.filter(p => p.log.length > 8).sort((a, b) => swing(b) - swing(a)), 5, p => `${last(p)} is heating up at the right time`, p => `He has averaged ${recent(p).toFixed(1)} points over his last three games, up from ${p.ppg.toFixed(1)} for the season.`);
   take(up.filter(p => p.ppg > 11 && p.log.length > 8).sort((a, b) => swing(a) - swing(b)), 5, p => `Is it time to sit ${p.name}?`, p => `His last three games average ${recent(p).toFixed(1)} points against ${p.ppg.toFixed(1)} for the season. The score calls him a ${callOf(p.score).toLowerCase()}.`);
   take(by('WR', 3), 3, p => `${last(p)} is the one they look for near the goal`, p => `${p.stats[3].text} red zone targets in his last ${p.form.length} games, ${rankText(p.stats[3])} receivers.`);
-  take(by('RB', 4), 4, p => `A soft run defense awaits ${last(p)}`, p => `${TEAMS[foe(p)][0]} has allowed ${p.stats[4].v.toFixed(1)} points per game to running backs, ${rankText(p.stats[4])}.`);
+  take(best('RB'), 4, p => `A soft run defense awaits ${last(p)}`, p => `${TEAMS[foe(p)][0]} has allowed ${soft(p).v.toFixed(1)} points per game to running backs, ${nth(soft(p).r)} easiest of 32 defenses.`);
   take(by('RB', 1), 1, p => `${TEAMS[p.team][0]} leans on ${last(p)}`, p => `${p.stats[1].text} of the backfield’s chances over his last ${p.form.length} games, ${rankText(p.stats[1])} backs.`);
   take(by('QB', 1), 1, p => `${last(p)} scores before he throws`, p => `${p.stats[1].text} rushing yards per game, ${rankText(p.stats[1])} quarterbacks. Ten of those are worth as much as 25 passing yards.`);
   return out;
@@ -319,7 +322,7 @@ PAGES.home = () => {
   const [hi, lo] = (s => [s[0], s.at(-1)])([...p.stats].sort((a, b) => b.pct - a.pct));
   const piece = ([q, i, h, t]) => `<article class="piece">${photo(q, 1)}<div><h3><a href="#player-${q.id}">${h}</a></h3><p>${t}</p><small>${q.name}, ${q.pos}, ${q.team} ${chip(q.stats[i].g, q.stats[i].text)}</small></div></article>`;
   return `<section class="lead stage" style="${team2(p)}"><div class="shot">${photo(p, 1)}</div><div class="w"><div class="say1"><h1><a href="#player-${p.id}">${{ Start: `Six reasons to start ${p.name}`, Sit: `The case for sitting ${p.name}`, 'Toss-up': `Can you trust ${p.name}?` }[callOf(p.score)]}</a></h1>
-      <p>${last(p)} ranks ${rankText(hi)} ${GROUP[p.pos]} in ${hi.d.name.toLowerCase()}, but ${rankText(lo)}${lo.d.pool ? '' : ` in ${lo.d.name.toLowerCase()}`}. Go through all six stats with the analyst before he plays ${fixture(p)}.</p>
+      <p>${last(p)}’s best number is ${hi.d.name.toLowerCase()}, ${rankText(hi)}. His worst is ${lo.d.name.toLowerCase()}, ${rankText(lo)}. Go through all six stats with the analyst before he plays ${fixture(p)}.</p>
       ${route(p)}<a class="btn lit" href="#player-${p.id}">Open the breakdown</a></div></div>
       <div class="cells"><div class="w">${p.stats.map(s => `<div><span>${s.d.name}</span><b>${s.text}</b><i class="g${s.g}">${WORD[s.g]}</i></div>`).join('')}${credit(p)}</div></div></section>
     <div class="w front"><div class="pieces"><div class="bar"><h2>Today in the numbers</h2></div>${news.slice(0, 6).map(piece).join('')}</div>
@@ -327,9 +330,9 @@ PAGES.home = () => {
       <h2>Your open decisions</h2><table class="t">${todo.map(q => `<tr><td class="l">${who(q, `${versus(q)}, ${status(q)}`)}</td><td>${q.proj.toFixed(1)}</td><td>${scoreChip(q)}</td></tr>`).join('')}</table>
       <h2>This week</h2>${headToHead()}<a class="more" href="#team">Go to my team</a></aside></div>
   <div class="band"><div class="w"><div class="bar"><h2>Top of the rankings</h2><a class="more" href="#rankings">Full rankings</a></div><div class="four">${Object.keys(GROUP).sort((a, b) => 'QRWT'.indexOf(a[0]) - 'QRWT'.indexOf(b[0])).map(k => `<section><h3><a href="#rankings-${k.toLowerCase()}">${cap(GROUP[k])}</a></h3><table class="t"><thead><tr><th class="no">#</th><th class="l">Player</th><th>Exp.</th><th>Score</th></tr></thead>${top(k).map((q, i) => `<tr><td class="no">${i + 1}</td><td class="l">${link(q)}<small>${q.team} ${versus(q)}</small></td><td>${q.proj.toFixed(1)}</td><td>${scoreChip(q)}</td></tr>`).join('')}</table></section>`).join('')}</div></div></div>
-  <div class="w two"><div class="bar"><h2>Good matchups still to play</h2><a class="more" href="#matchups">All matchups</a></div><div class="soft">${['QB', 'RB', 'WR', 'TE'].map(k => best(k)[0]).map(q => `<a href="#player-${q.id}" class="stage" style="${team2(q)}">${photo(q, 1)}<span><b>${q.name}</b>${versus(q)}, ${status(q)}<small>${TEAMS[foe(q)][0]} allows ${q.stats[4].v.toFixed(1)} a game to ${GROUP[q.pos]}, ${rankText(q.stats[4])}</small></span></a>`).join('')}</div></div>`;
+  <div class="w two"><div class="bar"><h2>Good matchups still to play</h2><a class="more" href="#matchups">All matchups</a></div><div class="soft">${['QB', 'RB', 'WR', 'TE'].map(k => best(k)[0]).map(q => `<a href="#player-${q.id}" class="stage" style="${team2(q)}">${photo(q, 1)}<span><b>${q.name}</b>${versus(q)}, ${status(q)}<small>${TEAMS[foe(q)][0]} allows ${soft(q).v.toFixed(1)} a game to ${GROUP[q.pos]}, ${nth(soft(q).r)} easiest of 32</small></span></a>`).join('')}</div></div>`;
 };
-PAGES.about = () => crumbs('How the score works', `The ${BRAND.score} is our own calculation, from 0 to 100.`) + `<div class="w prose"><p>${RULES.replace('\n\n', '</p><p>')}</p><h2>The six stats and what they can add or take away</h2><div class="scroll"><table class="t"><thead><tr><th class="l">Position</th><th class="l">Stats, with the most points each can move the score</th></tr></thead>${Object.keys(GROUP).map(k => `<tr><td class="l">${ONE[k]}</td><td class="l wrap">${STATS[k].map(d => `${d.name} ${d.weight}`).join(', ')}</td></tr>`).join('')}</table></div>
+PAGES.about = () => crumbs('How the score works', `The ${BRAND.score} is our own calculation, from 0 to 100.`) + `<div class="w prose"><p>${RULES.replace('\n\n', '</p><p>')}</p><h2>The six stats and what they can add or take away</h2><div class="scroll"><table class="t"><thead><tr><th class="l">Position</th><th class="l">Stats, with the most points each can move the score</th></tr></thead>${Object.keys(GROUP).map(k => `<tr><td class="l">${ONE[k]}</td><td class="l wrap">${STATS[k].map((d, i) => `${d.name} ${WEIGHTS[k][i]}`).join(', ')}</td></tr>`).join('')}</table></div>
   <h2>Where the data comes from</h2><p>Stats and plays come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> under CC BY 4.0. Snap counts and pass plays on the field come from FTN Data via nflverse under CC BY-SA 4.0. We combined and summarised them. Everything stops at the morning of ${BRAND.day}.</p><h2>Photos and logos</h2><p>Player photos and club logos need licenses, so most players show a team colour and number where a photo will go. ${Object.entries(PHOTOS).map(([i, f]) => `The photo of ${PLAYERS[i].name} is by ${f.by}, <a href="${f.page}">from Wikimedia Commons</a> under ${f.license}, cropped.`).join(' ')} This site is not connected with the NFL or its clubs.</p></div>`;
 
 function swap(inn) {

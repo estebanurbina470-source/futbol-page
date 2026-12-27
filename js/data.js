@@ -32,71 +32,76 @@ const PHOTOS = {
 };
 
 /* The stats, in the order the analyst walks through them.
-   Players are ranked against the most-used players at their position, defenses against each other.
-   weight is the most points the stat can add to or take from the 50 a player starts with.
+   Players are ranked against the most-used players at their position, teams against each other.
+   WEIGHTS holds the most points each stat can add to or take from the 50 a player starts with. They were
+   fitted on the 2022 to 2024 seasons and must match WEIGHT in tools/stats.py.
    means: what a high, middling or low rank means for a lineup. */
 const SNAPS = {
-  id: 'snaps', name: 'Snap share', unit: '%', chart: 'ticks', weight: 7, span: 'last 4 games',
+  id: 'snaps', name: 'Snap share', unit: '%', chart: 'ticks', span: 'last 4 games',
   what: 'The share of his team’s plays he is on the field for. A player on the sideline can’t score for you.',
 };
-const MATCHUP = {
-  id: 'matchup', name: 'Matchup', unit: ' pts', dp: 1, chart: 'cols', weight: 9, span: 'last 6 games', pool: 'defenses',
-  means: ['This defense gives up points to his position. It adds to a role that is already there.',
-    'The defense won’t help or hurt much, so lean on his role instead.',
-    'This is a hard opponent. Expect fewer easy yards and a lower ceiling than usual.'],
+const OUTLOOK = {
+  id: 'outlook', name: 'Team points', unit: ' pts', dp: 1, chart: 'strip', span: 'this week', pool: 'teams',
+  what: 'How many points his team is expected to score this week, taken from the betting total and spread before kickoff. It already accounts for the opponent. When a team scores more, there is more to share.',
+  means: ['His offense should score, so there are more chances for everyone in it.',
+    'An ordinary scoring day is expected, so his role decides the week.',
+    'His team isn’t expected to score much. He needs a big share of a small total.'],
 };
 const FORM = {
-  id: 'form', name: 'Recent scoring', unit: ' pts', dp: 1, chart: 'cols', weight: 6, span: 'last 6 games',
-  what: 'Fantasy points per game lately. It comes last on purpose: points tell you what happened, while his role tells you what is likely next.',
+  id: 'form', name: 'Recent scoring', unit: ' pts', dp: 1, chart: 'cols', span: 'this season',
+  what: 'His fantasy points per game this season, with newer games counting more. A game six games back counts half as much as the last one.',
   means: ['The points back up the role. You aren’t betting on a change.',
     'He is steady without winning weeks on his own.',
     'The points haven’t come. You would be betting on a turnaround.'],
 };
 const catcher = who => [
   { ...SNAPS, means: ['He rarely leaves the field, so every kind of play can come his way.', 'He plays most downs but comes off in some packages.', 'He is a part-time player. He needs a big play to pay off.'] },
-  { id: 'share', name: 'Target share', unit: '%', chart: 'shares', weight: 14, span: 'last 6 games', count: 'targets',
+  { id: 'share', name: 'Target share', unit: '%', chart: 'shares', span: 'last 6 games', count: 'targets',
     what: `The share of his team’s passes thrown to him. For a ${who}, this is the best single sign of a steady role.`,
     means: ['The offense runs through him. Even a quiet day should bring catches.', 'He is one of several options, so his week depends on the game plan.', 'Too few passes come his way to count on.'] },
-  { id: 'eff', name: 'Yards per pass play', unit: '', dp: 2, chart: 'strip', weight: 9, span: 'this season',
+  { id: 'eff', name: 'Yards per pass play', unit: '', dp: 2, chart: 'strip', span: 'this season',
     what: 'Receiving yards divided by every pass play he is on the field for, including the ones thrown to someone else. It shows how well he uses his time out there.',
     means: ['He turns chances into yards better than most, so he can beat a modest number of targets.', 'He is about as productive as his peers. Volume decides his week.', 'He needs a lot of targets to produce a useful score.'] },
-  { id: 'red', name: 'Red zone targets', unit: '', chart: 'zone', weight: 8, span: 'last 6 games', count: 'targets', hit: 'caught',
+  { id: 'red', name: 'Red zone targets', unit: '', chart: 'zone', span: 'last 6 games', count: 'targets', hit: 'caught',
     what: 'Passes thrown to him inside the 20 yard line, where most touchdown throws happen.',
     means: ['They look for him near the goal line. A touchdown is a fair hope.', 'He gets a few looks close in, but he isn’t the first choice.', 'Touchdowns will be hard to come by, so his points must come from yards.'] },
-  { ...MATCHUP, what: `Fantasy points per game this defense has allowed to all of a team’s ${who}s combined. Higher is better for you.` },
+  OUTLOOK,
   FORM,
 ];
+const WEIGHTS = { QB: [2, 13, 2, 4, 19, 13], RB: [17, 2, 2, 2, 10, 20], WR: [5, 9, 11, 6, 6, 16], TE: [14, 14, 6, 2, 9, 8] };
+// Expected points: a start, plus so much for each point of recent scoring and each point of the score. Fitted on the same seasons.
+const EXPECT = { QB: [8.40, .022, .146], RB: [3.86, .219, .113], WR: [4.17, .268, .091], TE: [3.52, .096, .098] };
 const STATS = {
   WR: catcher('receiver'),
   TE: catcher('tight end'),
   RB: [
     { ...SNAPS, means: ['The backfield is his, including passing downs.', 'He shares the job, so his plays depend on the score.', 'He is off the field for much of the game.'] },
-    { id: 'share', name: 'Backfield share', unit: '%', chart: 'shares', weight: 14, span: 'last 6 games', count: 'chances',
-      what: 'The share of carries and running back targets that go to him. For a running back, work comes before everything else.',
+    { id: 'share', name: 'Backfield share', unit: '%', chart: 'shares', span: 'last 6 games', count: 'chances',
+      what: 'The share of carries and running back targets that go to him. Snap share covers much of the same ground, so this moves his score only a little.',
       means: ['He gets the work whatever the score. That gives you a safe base of points.', 'It’s a split. He can help you, but a teammate can take the good chances.', 'Teammates take much of the work, so he has to make each chance count.'] },
-    { id: 'eff', name: 'Success rate', unit: '%', chart: 'strip', weight: 8, span: 'this season',
+    { id: 'eff', name: 'Success rate', unit: '%', chart: 'strip', span: 'this season',
       what: 'The share of his carries that left his team more likely to score than before the play. It rewards steady gains over one long run.',
       means: ['He keeps the offense moving, so his team has reason to keep feeding him.', 'He is about as steady as other backs. His workload decides the week.', 'Many of his carries go nowhere, so he needs volume or a touchdown.'] },
-    { id: 'red', name: 'Goal line work', unit: '', chart: 'zone', near: 10, weight: 9, span: 'last 6 games', count: 'chances', hit: 'scored',
+    { id: 'red', name: 'Goal line work', unit: '', chart: 'zone', near: 10, span: 'last 6 games', count: 'chances', hit: 'scored',
       what: 'Carries and catches inside the 10 yard line. A few of these can be worth more than a hundred yards.',
       means: ['He is the one they hand it to near the goal. Touchdowns are likely over time.', 'He gets some of the short scoring chances and shares the rest.', 'Few short scoring chances come his way, so touchdowns may need a long run.'] },
-    { ...MATCHUP, what: 'Fantasy points per game this defense has allowed to all of a team’s running backs combined. Higher is better for you.' },
+    OUTLOOK,
     FORM,
   ],
   QB: [
-    { id: 'snaps', name: 'Dropbacks', unit: '', dp: 1, chart: 'cols', weight: 8, span: 'per game, last 6',
+    { id: 'snaps', name: 'Dropbacks', unit: '', dp: 1, chart: 'cols', span: 'per game, last 6',
       what: 'How often he drops back to pass in a game. More tries mean more chances for yards and touchdowns.',
       means: ['His team asks him to throw a lot, which gives you a safe base.', 'His passing volume is normal, so touchdowns decide the week.', 'He passes less than most, so he has to be very efficient.'] },
-    { id: 'share', name: 'Rushing yards', unit: '', dp: 1, chart: 'strip', weight: 12, span: 'per game this season',
+    { id: 'share', name: 'Rushing yards', unit: '', dp: 1, chart: 'strip', span: 'per game this season',
       what: 'Yards he gains with his legs. Ten rushing yards score as much as 25 passing yards.',
       means: ['His running gives you points before he throws a pass.', 'He adds a few points on the ground.', 'He is a pocket passer, so everything must come through the air.'] },
-    { id: 'eff', name: 'Yards per attempt', unit: '', dp: 2, chart: 'strip', weight: 9, span: 'this season',
+    { id: 'eff', name: 'Yards per attempt', unit: '', dp: 2, chart: 'strip', span: 'this season',
       what: 'Passing yards divided by throws. It shows how much he gets from each pass.',
       means: ['He gets big value from each throw.', 'He is close to the middle of the group.', 'Short gains make for slow scoring.'] },
-    { id: 'red', name: 'Red zone throws', unit: '', chart: 'zone', weight: 8, span: 'last 6 games', count: 'throws', hit: 'touchdowns',
+    { id: 'red', name: 'Red zone throws', unit: '', chart: 'zone', span: 'last 6 games', count: 'throws', hit: 'touchdowns',
       what: 'Passes he throws inside the 20 yard line, where most touchdown throws happen.',
       means: ['His team trusts him to finish drives.', 'He gets a normal number of short scoring chances.', 'Near the goal, his team hands it off.'] },
-    { ...MATCHUP, what: 'Fantasy points per game this defense has allowed to quarterbacks. Higher is better for you.' },
+    OUTLOOK,
     FORM,
   ],
 };
