@@ -12,11 +12,12 @@ Open `index.html` in a browser. There is nothing to install or build. Typed open
 
 ## Files
 
-- `js/data.js`: the name, scoring rules, team colours, photo list and stat explanations.
+- `js/data.js`: the name, scoring rules, team colours and stat explanations.
+- `js/photos.js` and `img/players/`: player photos and their credits.
 - `js/stats.js`: players, stats and scores, made by `tools/export.py`.
 - `tools/stats.py`: works out the six stats and the score. `tools/check.py` tests the score on a season.
 - `js/app.js`: the score, charts, analyst chat and pages.
-- `img/`: the logo, and player photos we may show. To add one, put the file here and add its credit to `PHOTOS` in `data.js`.
+- `img/`: the logo.
 - `css/site.css`: the design, with colours and fonts at the top.
 
 ## Update the stats
@@ -32,7 +33,7 @@ This needs Python with pandas and takes about a minute. It picks the first week 
 
 Stats and scores come from [nflverse](https://github.com/nflverse/nflverse-data) (CC BY 4.0), with snap counts from Pro Football Reference via nflverse. The numbers were combined and summarised from the originals.
 
-The photo of Ashton Jeanty is by All-Pro Reels, [from Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Ashton_Jeanty_-_2025_Raiders_vs_Commanders_(cropped).jpg), CC BY-SA 4.0, cropped.
+Player photos come from Wikimedia Commons under Creative Commons licenses or the public domain, cropped to one shape. Each photo's author, license and source page is in `js/photos.js` and on the site's About page. They keep their own licenses.
 
 ## Before real use
 

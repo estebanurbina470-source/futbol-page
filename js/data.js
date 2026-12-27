@@ -23,11 +23,6 @@ const TEAMS = {
   LV: ['Las Vegas', '#24282b', '#b9c1c6'], HOU: ['Houston', '#12304f', '#f0545c'],
 };
 
-// Player photos we are licensed to show, by player. Everyone else gets a plain figure in their place.
-const PHOTOS = {
-  'ashton-jeanty': { src: 'img/ashton-jeanty.jpg', by: 'All-Pro Reels', license: 'CC BY-SA 4.0', page: 'https://commons.wikimedia.org/wiki/File:Ashton_Jeanty_-_2025_Raiders_vs_Commanders_(cropped).jpg' },
-};
-
 /* The stats, in the order the analyst walks through them.
    Players are ranked against the most-used players at their position, teams against each other.
    WEIGHTS holds the most points each stat can add to or take from the 50 a player starts with. They were

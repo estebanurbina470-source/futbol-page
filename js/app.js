@@ -70,13 +70,13 @@ const rivalFor = p => !mine(p.id) || locked(p) ? null : MINE.map(i => PLAYERS[i]
 
 /* ---------- Shared parts ---------- */
 const link = (p, text = p.name) => `<a href="#player-${p.id}">${text}</a>`;
-// Where a licensed photo goes. Until then: the number as artwork, in team colours.
+// A licensed photo where we have one. Everyone else gets the same portrait shape, in team colours with his number.
 // Near-black clubs light the stage with their second colour instead.
 const dull = h => Math.max(...[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))) < 60;
 const team2 = p => { const [, c, t] = TEAMS[p.team]; return `--c:${c};--t:${t};--glow:${dull(c) ? `color-mix(in oklab, ${t}, #0d1013 42%)` : c}` };
 const credit = p => { const f = PHOTOS[p.id]; return f ? `<p class="by"><a href="${f.page}">Photo: ${f.by}, ${f.license}, cropped</a></p>` : '' };
-const photo = (p, big) => PHOTOS[p.id] ? `<span class="photo ${big ? 'big' : ''}"><img src="${PHOTOS[p.id].src}" alt="${big ? p.name : ''}" style="--at:${PHOTOS[p.id].at || '50% 8%'}"></span>`
-  : `<span class="photo ${big ? 'big art' : ''}" style="${team2(p)}" aria-hidden="true">${big ? `<svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice"><path d="M150-20h22L92 220H70zM184-20h9L113 220h-9z" fill="var(--t)" opacity=".55"/><text x="104" y="152" class="ghost">${p.num}</text><text x="94" y="146">${p.num}</text></svg>` : p.num}</span>`;
+const photo = (p, big) => PHOTOS[p.id] ? `<span class="photo ${big ? 'big' : ''}"><img src="img/players/${big ? '' : 'small/'}${p.id}.jpg" alt="${big ? p.name : ''}" ${big ? '' : 'loading="lazy"'}></span>`
+  : `<span class="photo bust ${big ? 'big' : ''}" style="${team2(p)}" aria-hidden="true"><svg viewBox="0 0 120 140" preserveAspectRatio="xMidYMax slice"><path d="M43 74h34v26H43z" fill="#8d959d"/><path d="M60 18c16 0 25 11 25 28 0 19-11 36-25 36S35 65 35 46c0-17 9-28 25-28z" fill="#a9b0b7"/><path d="M4 140c0-29 10-41 38-48 4 9 11 13 18 13s14-4 18-13c28 7 38 19 38 48z" fill="var(--c)"/><path d="M42 92c4 9 11 13 18 13s14-4 18-13l5 1.500c-4 11-13 17-23 17s-19-6-23-17z" fill="var(--t)"/>${big ? `<text x="59" y="138">${p.num}</text>` : ''}</svg></span>`;
 // The score drawn as a route: from the player, along the field, to where he ends up.
 const route = p => `<div class="route g-${scoreG(p.score)}" role="img" aria-label="${BRAND.score} ${p.score} of 100. ${callOf(p.score)}. Under ${SIT} is sit, ${START} and up is start." style="--s:${p.score}"><b class="big">${p.score}</b><div class="lane"><i></i><svg viewBox="0 0 26 34"><path d="M0 29H6L17 10" fill="none" stroke="currentColor" stroke-width="6"/><path d="M23 0 25 18 9 10Z" fill="currentColor"/></svg><span style="left:20%">Sit</span><span style="left:50%">Toss-up</span><span style="left:80%">Start</span></div></div>`;
 const who = (p, sub = `${p.pos}, ${p.team}`) => `<span class="who">${photo(p)}<span>${link(p)}<small>${sub}</small></span></span>`;
@@ -113,7 +113,7 @@ const range = p => { const top = Math.max(p.high, 1) * 1.05, x = v => 100 * v / 
   return `<div class="range"><div class="rail"><i style="left:${x(p.low)}%;right:${100 - x(p.high)}%"></i><b style="left:${x(p.proj)}%"></b></div><p><span><b>${p.low.toFixed(1)}</b> bad day</span><span><b>${p.high.toFixed(1)}</b> big day</span></p></div>` };
 
 /* ---------- Analyst ---------- */
-let pid = LINEUP.rb1;
+let pid = LINEUP.flex;
 const player = () => PLAYERS[pid], logOf = id => st.logs[id] ??= [], seen = id => st.step[id] || 0;
 const statEntry = (p, i) => { const s = p.stats[i], e = s.d.pool && easy(foe(p), p.pos);
   return `<article class="stat" data-card="${i}"><header><h3>${s.d.name}</h3><b class="num">${s.text}</b>${chip(s.g, WORD[s.g])}<span class="of">${i + 1} of 6</span></header>
@@ -300,12 +300,12 @@ PAGES.scores = () => {
 };
 
 /* Home. Headlines are written from the numbers, so each one can be checked on the player's page. */
-function stories() {
+function stories(lead) {
   const up = Object.keys(GROUP).flatMap(fresh), used = new Set(), out = [];
   const take = (list, i, head, text) => { const p = list.find(p => !used.has(p.id)); if (p) { used.add(p.id); out.push([p, i, head(p), text(p)]) } };
   const by = (pos, i) => up.filter(p => p.pos === pos).sort((a, b) => a.stats[i].rank - b.stats[i].rank || b.proj - a.proj);
   const recent = p => avg(p.form.slice(-3)), swing = p => recent(p) - p.ppg;
-  used.add(LINEUP.rb1);
+  for (const p of lead) used.add(p.id);
   take(by('TE', 1), 1, p => `${last(p)} gets ${p.stats[1].text} of ${TEAMS[p.team][0]}’s throws`, p => `That ranks ${rankText(p.stats[1])} tight ends in target share. It is the best single sign of a steady week.`);
   take(up.filter(p => p.log.length > 8).sort((a, b) => swing(b) - swing(a)), 5, p => `${last(p)} is heating up at the right time`, p => `He has averaged ${recent(p).toFixed(1)} points over his last three games, up from ${p.ppg.toFixed(1)} for the season.`);
   take(up.filter(p => p.ppg > 11 && p.log.length > 8).sort((a, b) => swing(a) - swing(b)), 5, p => `Is it time to sit ${p.name}?`, p => `His last three games average ${recent(p).toFixed(1)} points against ${p.ppg.toFixed(1)} for the season. The score calls him a ${callOf(p.score).toLowerCase()}.`);
@@ -315,14 +315,26 @@ function stories() {
   take(by('QB', 1), 1, p => `${last(p)} scores before he throws`, p => `${p.stats[1].text} rushing yards per game, ${rankText(p.stats[1])} quarterbacks. Ten of those are worth as much as 25 passing yards.`);
   return out;
 }
+/* The home page opens on the hardest choice of the week: two players at one position whose expected points and
+   scores are closest. Once you have set a lineup it is the hardest choice in yours. */
+const CUT = { QB: 12, RB: 24, WR: 24, TE: 12 }, SKIP = ['ashton-jeanty']; // SKIP: never lead with these players.
+const gap = (a, b) => Math.abs(a.proj - b.proj) + Math.abs(a.score - b.score) / 10 + (a.rank + b.rank) / CUT[a.pos] / 4;
+function opener() {
+  const lead = p => !SKIP.includes(p.id), close = l => l.sort((x, y) => gap(...x) - gap(...y))[0];
+  const own = store.get('lineup-2026') ? close(MINE.map(i => PLAYERS[i]).filter(p => !slotOf(p.id) && !p.out && lead(p)).map(p => [rivalFor(p), p]).filter(([q]) => q && !q.out && lead(q))) : null;
+  if (own) return [...own, true];
+  return [...close(Object.keys(GROUP).flatMap(k => { const l = fresh(k).filter(p => p.rank <= CUT[k] && lead(p)); return l.flatMap((a, i) => l.slice(i + 1).map(b => [a, b])) })), false];
+}
 PAGES.home = () => {
-  const p = PLAYERS[LINEUP.rb1], news = stories(), top = pos => READY.filter(q => q.pos === pos).sort((a, b) => a.rank - b.rank).slice(0, 8), todo = MINE.map(i => PLAYERS[i]).filter(q => !locked(q) && !q.out);
-  const [hi, lo] = (s => [s[0], s.at(-1)])([...p.stats].sort((a, b) => b.pct - a.pct));
+  const [a, b, own] = opener(), news = stories([a, b]), top = pos => READY.filter(q => q.pos === pos).sort((a, b) => a.rank - b.rank).slice(0, 8), todo = MINE.map(i => PLAYERS[i]).filter(q => !locked(q) && !q.out);
+  const edge = (p, q) => p.stats.map((s, i) => [s, s.add - q.stats[i].add]).sort((x, y) => y[1] - x[1])[0][0].d.name.toLowerCase(), far = Math.abs(a.proj - b.proj);
+  const side = p => `<div class="shot" style="${team2(p)}">${photo(p, 1)}</div>`, run = p => `<div class="run"><h2>${link(p)}<small>${p.pos}, ${p.team} ${versus(p)}, ${p.proj.toFixed(1)} expected</small></h2>${route(p)}</div>`;
+  const val = (p, q, i) => `<p class="${p.stats[i].pct > q.stats[i].pct ? 'win' : ''}"><b>${p.stats[i].text}</b><small>${last(p)}</small></p>`;
   const piece = ([q, i, h, t]) => `<article class="piece">${photo(q, 1)}<div><h3><a href="#player-${q.id}">${h}</a></h3><p>${t}</p><small>${q.name}, ${q.pos}, ${q.team} ${chip(q.stats[i].g, q.stats[i].text)}</small></div></article>`;
-  return `<section class="lead stage" style="${team2(p)}"><div class="shot">${photo(p, 1)}</div><div class="w"><div class="say1"><h1><a href="#player-${p.id}">${{ Start: `The case for starting ${p.name}`, Sit: `The case for sitting ${p.name}`, 'Toss-up': `Can you trust ${p.name}?` }[callOf(p.score)]}</a></h1>
-      <p>${last(p)}’s best number is ${hi.d.name.toLowerCase()}, ${rankText(hi)}. His worst is ${lo.d.name.toLowerCase()}, ${rankText(lo)}. Go through all six stats with the analyst${locked(p) ? '' : ` before he plays ${fixture(p).replace('vs', 'against')}`}.</p>
-      ${route(p)}<a class="btn lit" href="#player-${p.id}">Open the breakdown</a></div></div>
-      <div class="cells"><div class="w">${p.stats.map(s => `<div><span>${s.d.name}</span><b>${s.text}</b><i class="g${s.g}">${WORD[s.g]}</i></div>`).join('')}${credit(p)}</div></div></section>
+  return `<section class="lead stage" style="--c:#126b41">${side(a)}${side(b)}<div class="w"><div class="say1"><h1>${a.name} or ${b.name}?</h1>
+      <p>${own ? 'The hardest call in your lineup' : `The closest call of ${WEEK}`}: ${far < .05 ? 'nothing separates them' : `${far.toFixed(1)} expected points apart`}. ${last(a)} has the edge in ${edge(a, b)}, ${last(b)} in ${edge(b, a)}.</p>
+      ${run(a)}${run(b)}<button class="btn lit" data-do="face" data-a="${a.id}" data-b="${b.id}">Break it down</button></div></div>
+      <div class="cells"><div class="w">${a.stats.map((s, i) => `<div><span>${s.d.name}</span>${val(a, b, i)}${val(b, a, i)}</div>`).join('')}${credit(a)}${credit(b)}</div></div></section>
     <div class="w front"><div class="pieces"><div class="bar"><h2>${WEEK} in the numbers</h2></div>${news.slice(0, 6).map(piece).join('')}</div>
     <aside><form id="askhome"><h2><label for="qh">Ask the analyst</label></h2><p>Name a player and get his numbers explained one at a time.</p><div><input id="qh" autocomplete="off" maxlength="300" placeholder="Should I start ${last(PLAYERS[LINEUP.flex])}?"><button class="btn dark">Ask</button></div></form>
       ${todo.length ? `<h2>Your open decisions</h2><table class="t">${todo.map(q => `<tr><td class="l">${who(q, `${versus(q)}, ${status(q)}`)}</td><td>${q.proj.toFixed(1)}</td><td>${scoreChip(q)}</td></tr>`).join('')}</table>` : ''}
@@ -331,7 +343,7 @@ PAGES.home = () => {
   <div class="w two"><div class="bar"><h2>Good matchups this week</h2><a class="more" href="#matchups">All matchups</a></div><div class="soft">${['QB', 'RB', 'WR', 'TE'].map(k => best(k)[0]).map(q => `<a href="#player-${q.id}" class="stage" style="${team2(q)}">${photo(q, 1)}<span><b>${q.name}</b>${versus(q)}, ${status(q)}<small>${TEAMS[foe(q)][0]} allows ${soft(q).v.toFixed(1)} a game to ${GROUP[q.pos]}, ${nth(soft(q).r)} easiest of 32</small></span></a>`).join('')}</div></div>`;
 };
 PAGES.about = () => crumbs('How the score works', `The ${BRAND.score} is our own calculation, from 0 to 100.`) + `<div class="w prose"><p>${RULES.replace('\n\n', '</p><p>')}</p><h2>The six stats and what they can add or take away</h2><div class="scroll"><table class="t"><thead><tr><th class="l">Position</th><th class="l">Stats, with the most points each can move the score</th></tr></thead>${Object.keys(GROUP).map(k => `<tr><td class="l">${ONE[k]}</td><td class="l wrap">${STATS[k].map((d, i) => `${d.name} ${WEIGHTS[k][i]}`).join(', ')}</td></tr>`).join('')}</table></div>
-  <h2>Where the data comes from</h2><p>Stats and plays come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> under CC BY 4.0. Snap counts come from Pro Football Reference via nflverse. We combined and summarised them. The six stats run through ${UPTO} of ${INFO.season}, and scores run through ${INFO.scores}. Injury reports can change right up to kickoff, so check them before you set a real lineup.</p><h2>Photos and logos</h2><p>Player photos and club logos need licenses, so most players show a team colour and number where a photo will go. ${Object.entries(PHOTOS).map(([i, f]) => `The photo of ${PLAYERS[i].name} is by ${f.by}, <a href="${f.page}">from Wikimedia Commons</a> under ${f.license}, cropped.`).join(' ')} This site is not connected with the NFL or its clubs.</p></div>`;
+  <h2>Where the data comes from</h2><p>Stats and plays come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> under CC BY 4.0. Snap counts come from Pro Football Reference via nflverse. We combined and summarised them. The six stats run through ${UPTO} of ${INFO.season}, and scores run through ${INFO.scores}. Injury reports can change right up to kickoff, so check them before you set a real lineup.</p><h2 id="credits">Photo credits</h2><p>The photos come from Wikimedia Commons and are free to use with credit. Each one is cropped to the same shape. Some show a player with a former team or in college. Players without a free photo get a portrait in team colours. This site is not connected with the NFL or its clubs.</p><ul class="credits">${Object.entries(PHOTOS).filter(([i]) => PLAYERS[i]).map(([i, f]) => `<li>${link(PLAYERS[i])}: <a href="${f.page}">${esc(f.by)}</a>, ${f.terms ? `<a href="${f.terms}">${f.license}</a>` : f.license}</li>`).join('')}</ul></div>`;
 
 function swap(inn) {
   const q = PLAYERS[inn], r = rivalFor(q); if (!r || slotOf(inn)) return;
@@ -378,6 +390,7 @@ function find() {
 const ACT = {
   next: () => next(), rest: () => next(true), q: b => ask(b.textContent), open: b => open(b.dataset.b), swap: b => swap(b.dataset.in),
   cmp: b => add({ t: 'cmp', b: b.dataset.b }),
+  face: b => { const { a, b: other } = b.dataset; st.versus[a] = other; open(a); if (view !== 'player') show(); add({ t: 'cmp', b: other }) },
   actual: () => { const p = player(); add({ t: 'say', text: `${p.name} scored ${p.actual.toFixed(1)} points in ${WEEK}. We expected ${p.proj.toFixed(1)} and the call was ${callOf(p.score)}.` }) },
   step: b => { const i = +b.dataset.i, e = [...document.querySelectorAll(`[data-card="${i}"]`)].at(-1); if (e) { const l = logOf(pid), k = l.findLastIndex(m => m.t === 'stat' && m.i === i); l.push(...l.splice(k, 1)); $('#log').append(e); reveal(e); sync() } else if (i === seen(pid)) next(); else { add({ t: 'stat', i }); sync() } },
   sort: b => { const { t, k } = b.dataset, s = st.sort[t], x = $('.scroll').scrollLeft; st.sort[t] = [k, s[0] === k ? -s[1] : ['name', 'opp', 'team', 'faces'].includes(k) ? 1 : -1]; draw(); $('.scroll').scrollLeft = x; $(`[data-t="${t}"][data-k="${k}"]`).focus({ preventScroll: true }) },
