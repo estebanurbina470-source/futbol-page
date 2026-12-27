@@ -366,6 +366,9 @@ const strip = () => { $('#navpts').textContent = myTotal().toFixed(1); $('#strip
 
 /* ---------- Routing, search, start ---------- */
 let view = 'home', arg = '';
+// Late in a season, new leagues are for the next one.
+const leagues = makeLeagues({ $, esc, store, crumbs, go: h => go(h), draw: () => { if (view === 'leagues') draw() }, show: () => show(), season: INFO.season + (INFO.week > 12 ? 1 : 0) });
+PAGES.leagues = leagues.view;
 function draw() {
   const typed = $('#q')?.value;
   $('#page').innerHTML = PAGES[view](arg); $('#page').className = view;
@@ -373,13 +376,14 @@ function draw() {
 }
 function show() {
   const h = location.hash.slice(1), slug = h.startsWith('player-') && h.slice(7);
-  if (slug && PLAYERS[slug]) { view = 'player'; pid = slug } else if (h.startsWith('rankings')) { view = 'rankings'; arg = h.slice(9).toUpperCase() } else view = { matchups: 'matchups', team: 'team', 'scores-all': 'scores', about: 'about' }[h] || 'home';
+  if (slug && PLAYERS[slug]) { view = 'player'; pid = slug } else if (leagues.owns(h)) view = 'leagues'; else if (h.startsWith('rankings')) { view = 'rankings'; arg = h.slice(9).toUpperCase() } else view = { matchups: 'matchups', team: 'team', 'scores-all': 'scores', about: 'about' }[h] || 'home';
   if (view === 'player' && !logOf(pid).length) {
     const p = player();
     logOf(pid).push({ t: 'say', text: `${{ Start: 'I lean toward starting', Sit: 'I lean toward sitting', 'Toss-up': 'It’s close on' }[callOf(p.score)]} ${last(p)} ${fixture(p)}. Here is why, one stat at a time.` }, { t: 'stat', i: 0 }); st.step[pid] = 1;
   }
   if ($('#q')) $('#q').value = '';
-  draw(); if (view === 'player' && logOf(pid).length < 3) $('#log').scrollTop = 0;
+  if (view === 'leagues') leagues.open(h); else draw();
+  if (view === 'player' && logOf(pid).length < 3) $('#log').scrollTop = 0;
   for (const a of document.querySelectorAll('nav a')) a.hash.slice(1).split('-')[0] === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   scrollTo(0, 0); hush();
 }
@@ -391,7 +395,7 @@ function find() {
   $('#found').innerHTML = r.map(p => `<a role="option" href="#player-${p.id}">${photo(p)}<span>${p.name}<small>${p.pos}, ${TEAMS[p.team][0]}</small></span>${scoreChip(p)}</a>`).join('') || '<p>No ranked player matches.</p>';
   $('#found').hidden = false; $('#find').setAttribute('aria-expanded', true);
 }
-const ACT = {
+const ACT = { ...leagues.act,
   next: () => next(), rest: () => next(true), q: b => ask(b.textContent), open: b => open(b.dataset.b), swap: b => swap(b.dataset.in),
   cmp: b => add({ t: 'cmp', b: b.dataset.b }),
   face: b => { const { a, b: other } = b.dataset; st.versus[a] = other; open(a); if (view !== 'player') show(); add({ t: 'cmp', b: other }) },
@@ -401,7 +405,7 @@ const ACT = {
   game: b => { go('scores-all'); if (view !== 'scores') show(); const el = document.getElementById('g-' + b.dataset.b); el?.scrollIntoView({ block: 'center' }); if (!calm) el?.animate([{ background: 'var(--flash)' }, {}], 1600) },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) ACT[b.dataset.do](b); if (!e.target.closest('#search')) hush(); if (e.target.closest('#found a')) { $('#find').value = ''; hush() } });
-document.addEventListener('submit', e => { e.preventDefault();
+document.addEventListener('submit', e => { e.preventDefault(); leagues.submit[e.target.id]?.(e.target);
   if (e.target.id === 'ask') { const q = $('#q'), v = q.value; if (!busy) { q.value = ''; ask(v) } }
   if (e.target.id === 'askhome') { const v = $('#qh').value.trim(), p = named(v)[0]; if (!v) return $('#qh').focus(); open(p ? p.id : pid); if (view !== 'player') show(); if (!p || v.split(/\s+/).length > 5) ask(v) }
   if (e.target.id === 'search') { const a = $('#found a'); if (a) { open(a.hash.slice(8)); $('#find').value = ''; hush() } } });
@@ -416,7 +420,7 @@ function boot(d) {
   $('#brand').innerHTML = `<img src="img/logo.svg" alt="${BRAND.name}">`;
   $('#when').innerHTML = `<b>${WEEK}</b><span>Scores to ${INFO.scores.split(', ')[1].replace(' ', '\u00a0')}</span>`;
   $('#foot').innerHTML = `<div class="w"><div><img class="mark" src="img/logo.svg" alt="${BRAND.name}"><p>Fantasy football numbers, explained. A prototype, not connected with the NFL or its clubs.</p></div>
-    <div><h2>Players</h2>${['QB', 'RB', 'WR', 'TE'].map(k => `<a href="#rankings-${k.toLowerCase()}">${cap(GROUP[k])}</a>`).join('')}</div><div><h2>This week</h2><a href="#matchups">Matchups</a><a href="#scores-all">Scores</a><a href="#team">My team</a></div><div><h2>About</h2><a href="#about">How the score works</a><a href="https://github.com/nflverse/nflverse-data">nflverse data</a></div><p>${SOURCE}</p></div>`;
+    <div><h2>Players</h2>${['QB', 'RB', 'WR', 'TE'].map(k => `<a href="#rankings-${k.toLowerCase()}">${cap(GROUP[k])}</a>`).join('')}</div><div><h2>This week</h2><a href="#matchups">Matchups</a><a href="#scores-all">Scores</a><a href="#team">My team</a><a href="#leagues">Leagues</a></div><div><h2>About</h2><a href="#about">How the score works</a><a href="https://github.com/nflverse/nflverse-data">nflverse data</a></div><p>${SOURCE}</p></div>`;
   if (d?.st) Object.assign(st, d.st);
   const saved = store.get('lineup-2026');
   if (saved && SLOTS.every(s => mine(saved[s.id]) && PLAYERS[saved[s.id]].pos === s.pos) && new Set(Object.values(saved)).size === SLOTS.length) st.lineup = saved;
