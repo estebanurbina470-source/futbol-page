@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Franja live scores</title>
+<meta name="claude:search" content="Clickable prototype of a football live-score site covering the Premier League, LaLiga and Peru's Liga 1. People follow simulated live matches, open match pages with momentum, stats, a shot map and explained player ratings, browse tables and scorers, follow teams, hide scores and predict results. Club-coloured match headers with a slanted white band. Similar to livescore apps such as SofaScore or 365Scores, with sample data.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Saira+Extra+Condensed:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="css/site.css">
+</head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><clipPath id="jc"><path d="M34 10Q50 21 66 10L78 14L97 36L83 49L76 42V92H24V42L17 49L3 36L22 14Z"/></clipPath></svg>
+<header class="top"><div class="wrap">
+<a class="logo" href="#matches" aria-label="Franja, home"><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#c8102e"/><path d="M12 1.500L22 28L27.500 21L17 1.200Z" fill="#fff"/></svg>Franja</a>
+<nav class="nav" id="nav" aria-label="Main"></nav>
+<button class="switch" id="hide" role="switch"><span>Hide scores</span><i></i></button>
+<a class="find-link" href="#search" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></svg></a>
+</div></header>
+<main id="main"></main>
+<footer><div class="wrap"><p>Prototype with sample data. Clubs are real. Scores, fixtures, tables, players and friends are invented, and live matches are simulated. Shirts are approximate drawings, not official kits or crests.</p><button id="reset">Restart the demo</button></div></footer>
+<div id="toast" role="status" hidden></div>
+<dialog id="dlg"></dialog>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body></html>
