@@ -74,7 +74,7 @@ const DATA = (() => {
   for (const [id, L] of Object.entries(leagues)) {
     const names = L.names.split(' '), ids = Object.keys(L.teams), n = ids.length;
     L.id = id; L.ids = ids;
-    ids.forEach((t, i) => { const [name, str, pattern, a, b] = L.teams[t]; teams[t] = { id: t, name, str, pattern, a, b, league: id, squad: Object.fromEntries([...Array(11).keys()].map(k => [k + 1, 'ABCDEFGHJKLMNOPRSTV'[(i * 5 + k * 3) % 19] + '. ' + names[(i * 7 + (k + 1) * 11) % names.length]])) } });
+    ids.forEach((t, i) => { const [name, str, pattern, a, b] = L.teams[t]; teams[t] = { id: t, name, str, pattern, a, b, league: id, squad: Object.fromEntries([...Array(11).keys()].map(k => [k + 1, 'ABCDEFGHJKLMNOPRSTV'[Math.floor(rnd(t + 'i' + k) * 19)] + '. ' + names[(i * 7 + (k + 1) * 11) % names.length]])) } });
     const pairs = r => { const o = [...Array(n - 1).keys()].map(i => (i + r) % (n - 1)), p = [[n - 1, o[0]]]; for (let i = 1; i < n / 2; i++) p.push([o[i], o[n - 1 - i]]); return p };
     const cur = L.round - 1, base = cur % (n - 1), slot = {};
     pairs(base).forEach((p, i) => { slot[p[0]] = L.now[i][0]; slot[p[1]] = L.now[i][1] });

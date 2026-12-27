@@ -49,7 +49,8 @@ h2{font:700 28px/1.1 var(--num)}h3{font:600 16px/1.4 Barlow,sans-serif}
 .foot{height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;font-weight:500;color:#fff}
 .foot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.foot b{flex:none}
 .goals{display:grid;grid-template-columns:minmax(0,1fr) clamp(116px,22vw,280px) minmax(0,1fr);font-size:14px;padding-bottom:14px;text-align:center}
-.goals div:last-child{grid-column:3}
+.goals div:first-child{padding-right:clamp(18px,2vw,40px)}.goals div:last-child{grid-column:3}
+.duel .side:first-child span{padding-right:10px}
 
 .cols{display:grid;gap:36px;padding-block:24px 48px}
 .left{display:none}
