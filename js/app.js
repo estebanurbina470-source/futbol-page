@@ -414,9 +414,9 @@ $('#prev').addEventListener('click', slide(-480)); $('#more').addEventListener('
 addEventListener('hashchange', show);
 
 function boot(d) {
-  $('#brand').innerHTML = `<img src="img/logo.svg" alt="">${BRAND.name.replace(' ', '<br> ')}`;
+  $('#brand').innerHTML = `<img src="img/logo.svg" alt="${BRAND.name}">`;
   $('#when').innerHTML = `<b>${BRAND.week.split(',')[0]}</b><span>Replay, </span><span>${BRAND.short}</span>`;
-  $('#foot').innerHTML = `<div class="w"><div><b class="mark">${BRAND.name}</b><p>Fantasy football numbers, explained. A prototype, not connected with the NFL or its clubs.</p></div>
+  $('#foot').innerHTML = `<div class="w"><div><img class="mark" src="img/logo.svg" alt="${BRAND.name}"><p>Fantasy football numbers, explained. A prototype, not connected with the NFL or its clubs.</p></div>
     <div><h2>Players</h2>${['QB', 'RB', 'WR', 'TE'].map(k => `<a href="#rankings-${k.toLowerCase()}">${cap(GROUP[k])}</a>`).join('')}</div><div><h2>This week</h2><a href="#matchups">Matchups</a><a href="#scores-all">Scores</a><a href="#team">My team</a></div><div><h2>About</h2><a href="#about">How the score works</a><a href="https://github.com/nflverse/nflverse-data">nflverse data</a></div><p>${SOURCE}</p></div>`;
   if (d?.st) Object.assign(st, d.st);
   const saved = store.get('lineup-2025b');
