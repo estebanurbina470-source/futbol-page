@@ -268,7 +268,7 @@ function swap(inn) {
 /* ---------- Live ---------- */
 const pts = l => sum(Object.entries(l || {}).map(([k, v]) => v * SCORING[k]));
 const UNIT = { passYd: 'passing yards', passTd: 'passing touchdown', int: 'interception', rushYd: 'rushing yards', rec: 'catch', recYd: 'receiving yards', td: 'touchdown', fum: 'lost fumble' };
-const maths = l => Object.entries(l).map(([k, v]) => `${v} ${UNIT[k]} = ${(v * SCORING[k]).toFixed(1)}`).join(', ');
+const maths = l => Object.entries(l).map(([k, v]) => `${v} ${v === 1 ? UNIT[k].replace('yards', 'yard') : UNIT[k]} = ${(v * SCORING[k]).toFixed(1)}`).join(', ');
 let at = 0, playing = true, feed = [];
 const starters = () => Object.values(st.lineup);
 const myTotal = () => sum(starters().map(i => pts(LINES[i])));
