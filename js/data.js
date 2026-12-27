@@ -1,10 +1,7 @@
 /* Names, scoring and explanations. The players, stats and games are in stats.js. */
 
 // Change the name of the product here.
-const BRAND = { name: 'The Playcaller', score: 'Playcaller score', day: 'Sunday, December 21, 2025', short: 'Dec 21, 2025', week: 'Week 16, 2025' };
-
-// PPR scoring. Live points and the maths shown beside each play come from this.
-const SCORING = { passYd: .04, passTd: 4, int: -2, rushYd: .1, rec: 1, recYd: .1, td: 6, fum: -2 };
+const BRAND = { name: 'The Playcaller', score: 'Playcaller score' };
 
 // City, and flat colours for photo places and end zones. No club logos or uniforms are used.
 const TEAMS = {
@@ -60,7 +57,7 @@ const catcher = who => [
     what: `The share of his team’s passes thrown to him. For a ${who}, this is the best single sign of a steady role.`,
     means: ['The offense runs through him. Even a quiet day should bring catches.', 'He is one of several options, so his week depends on the game plan.', 'Too few passes come his way to count on.'] },
   { id: 'eff', name: 'Yards per pass play', unit: '', dp: 2, chart: 'strip', span: 'this season',
-    what: 'Receiving yards divided by every pass play he is on the field for, including the ones thrown to someone else. It shows how well he uses his time out there.',
+    what: 'Receiving yards divided by the pass plays he is on the field for, including the ones thrown to someone else. The pass plays are our estimate from his snap share and his team’s passes.',
     means: ['He turns chances into yards better than most, so he can beat a modest number of targets.', 'He is about as productive as his peers. Volume decides his week.', 'He needs a lot of targets to produce a useful score.'] },
   { id: 'red', name: 'Red zone targets', unit: '', chart: 'zone', span: 'last 6 games', count: 'targets', hit: 'caught',
     what: 'Passes thrown to him inside the 20 yard line, where most touchdown throws happen.',
@@ -111,5 +108,7 @@ const SLOTS = [
   { id: 'qb', label: 'QB', pos: 'QB' }, { id: 'rb1', label: 'RB', pos: 'RB' }, { id: 'rb2', label: 'RB', pos: 'RB' },
   { id: 'wr1', label: 'WR', pos: 'WR' }, { id: 'wr2', label: 'WR', pos: 'WR' }, { id: 'te', label: 'TE', pos: 'TE' }, { id: 'flex', label: 'Flex', pos: 'WR' },
 ];
-const LINEUP = { qb: 'joe-burrow', rb1: 'ashton-jeanty', rb2: 'james-cook', wr1: 'courtland-sutton', wr2: 'ceedee-lamb', te: 'trey-mcbride', flex: 'ladd-mcconkey' };
-const RIVAL = 'Night Shift';
+const LINEUP = { qb: 'jared-goff', rb1: 'ashton-jeanty', rb2: 'james-cook', wr1: 'tee-higgins', wr2: 'ceedee-lamb', te: 'trey-mcbride', flex: 'ladd-mcconkey' };
+// Players on your team, starters and bench, and the made-up team you face.
+const MINE = [...Object.values(LINEUP), 'trevor-lawrence', 'javonte-williams', 'jakobi-meyers'];
+const RIVAL = 'Night Shift', RIVALS = ['josh-allen', 'derrick-henry', 'blake-corum', 'jaxon-smith-njigba', 'zay-flowers', 'george-kittle', 'chris-olave'];

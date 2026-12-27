@@ -1,7 +1,6 @@
 """Work out the six stats per player from nflverse files, as they stood before a given week.
 
-Input files (2025 season), from https://github.com/nflverse/nflverse-data/releases:
-  stats_player_week_2025.csv.gz, play_by_play_2025.csv.gz, pbp_participation_2025.csv
+Input files come from nflverse. tools/fetch.sh downloads them.
 """
 import numpy as np
 import pandas as pd
@@ -20,13 +19,15 @@ def load(folder, year=2025):
     b = pd.read_csv(f'{folder}/play_by_play_{year}.csv.gz', low_memory=False)
     b = b[b.season_type == 'REG'].copy()
     plays = b[b.play_type.isin(['pass', 'run']) & (b.two_point_attempt != 1)]
-    part = pd.read_csv(f'{folder}/pbp_participation_{year}.csv', low_memory=False, usecols=['nflverse_game_id', 'play_id', 'offense_players'])
-    m = plays[['game_id', 'play_id', 'posteam', 'qb_dropback']].merge(part, left_on=['game_id', 'play_id'], right_on=['nflverse_game_id', 'play_id']).dropna(subset=['offense_players'])
-    team = m.groupby(['game_id', 'posteam']).size().rename('team_plays')
-    m['player_id'] = m.offense_players.str.split(';')
-    on = m.explode('player_id').groupby(['game_id', 'player_id']).agg(snaps=('play_id', 'size'), pass_snaps=('qb_dropback', 'sum')).reset_index()
-    s = s.merge(on, how='left', on=['game_id', 'player_id']).join(team, on=['game_id', 'team'])
+    # Snap counts use Pro Football Reference ids. A team's plays are the most any one player was on the field for.
+    ids = pd.read_csv(f'{folder}/players.csv', low_memory=False, usecols=['gsis_id', 'pfr_id']).dropna().rename(columns={'gsis_id': 'player_id'})
+    on = pd.read_csv(f'{folder}/snap_counts_{year}.csv.gz').rename(columns={'offense_snaps': 'snaps'})
+    on['team_plays'] = on.groupby(['game_id', 'team']).snaps.transform('max')
+    on = on.merge(ids, left_on='pfr_player_id', right_on='pfr_id')[['game_id', 'player_id', 'snaps', 'team_plays']].drop_duplicates(['game_id', 'player_id'])
+    s = s.merge(on, how='left', on=['game_id', 'player_id']).join(plays.groupby(['game_id', 'posteam']).qb_dropback.sum().rename('team_passes'), on=['game_id', 'team'])
     s = s[s.snaps.fillna(0) > 0].copy()
+    # Who was on the field for each pass is not out until after the season, so estimate it from his share of all plays.
+    s['pass_snaps'] = s.team_passes * s.snaps / s.team_plays
     # Two-point tries are not targets or carries.
     tgt = plays[(plays.pass_attempt == 1) & plays.receiver_player_id.notna()]
     run = plays[(plays.play_type == 'run') & plays.rusher_player_id.notna() & (plays.qb_kneel != 1)]
@@ -47,13 +48,18 @@ def load(folder, year=2025):
         s = s.join(a, on=['game_id', 'player_id'])
     s[[a.name for a in adds]] = s[[a.name for a in adds]].fillna(0)
     s['touch'] = s.carries + s.targets
-    # Points each team was expected to score: the betting total and spread before kickoff (spread_line > 0 favors the home team).
-    g = b.drop_duplicates('game_id')
-    for side, sign in (('home', 1), ('away', -1)):
-        s[side + '_points'] = s.game_id.map(dict(zip(g.game_id, (g.total_line + sign * g.spread_line) / 2)))
-    s['outlook'] = np.where(s.team == s.game_id.map(dict(zip(g.game_id, g.home_team))), s.home_points, s.away_points)
     s['ppr'] = s.fantasy_points_ppr
-    return s, b
+    return s, b, slate(folder, year)
+
+
+def slate(folder, year):
+    """One row per team and week: opponent, game, and the points it was expected to score (betting total and spread before kickoff)."""
+    g = pd.read_csv(f'{folder}/games.csv', low_memory=False)
+    g = g[(g.season == year) & (g.game_type == 'REG')]
+    # spread_line > 0 favors the home team.
+    home = g.assign(team=g.home_team, opp=g.away_team, outlook=(g.total_line + g.spread_line) / 2)
+    away = g.assign(team=g.away_team, opp=g.home_team, outlook=(g.total_line - g.spread_line) / 2)
+    return pd.concat([home, away])[['week', 'team', 'opp', 'game_id', 'outlook']]
 
 
 def recent(v):
@@ -62,15 +68,18 @@ def recent(v):
     return (v.values * k).sum() / k.sum()
 
 
-def before(s, week):
-    """One row per player: the six values entering `week`, with ranks, for the ranked group."""
+def before(s, week, slate, teams={}):
+    """One row per player: the six values entering `week`, with ranks, for the ranked group.
+
+    teams: current team by player id, for anyone who has moved since his last game.
+    """
     h = s[s.week < week].sort_values('week')
     allow = h.groupby(['opponent_team', 'position', 'week']).ppr.sum().reset_index()
     rows = []
     for pid, g in h.groupby('player_id'):
         if len(g) < 4 or g.week.max() < week - 3: continue
         pos, six, four = g.position.iloc[-1], g.tail(6), g.tail(4)
-        r = dict(player_id=pid, name=g.player_display_name.iloc[-1], pos=pos, team=g.team.iloc[-1], six=six, h=g, use=0)
+        r = dict(player_id=pid, name=g.player_display_name.iloc[-1], pos=pos, team=teams.get(pid, g.team.iloc[-1]), six=six, h=g, use=0)
         if pos in ('WR', 'TE'):
             t = h.merge(six[['game_id', 'team']], on=['game_id', 'team'])
             r.update(share=100 * six.targets.sum() / max(1, t.targets.sum()), eff=g.receiving_yards.sum() / max(1, g.pass_snaps.sum()), red=six.rz_tgt.sum(), use=six.targets.sum())
@@ -84,9 +93,8 @@ def before(s, week):
         rows.append(r)
     d = pd.DataFrame(rows)
     d = d[d.groupby('pos').use.rank(ascending=False, method='first') <= d.pos.map(POOL)].copy()
-    now = s[s.week == week].drop_duplicates('team').set_index('team')
-    opp = now.opponent_team
-    d['opp'] = d.team.map(opp)
+    now = slate[slate.week == week].set_index('team')
+    d['opp'] = d.team.map(now.opp)
     d = d[d.opp.notna()].copy()
     al = allow.sort_values('week').groupby(['opponent_team', 'position']).ppr.apply(lambda x: x.tail(6).mean()).rename('v').reset_index()
     d['matchup'] = [al[(al.opponent_team == o) & (al.position == p)].v.iloc[0] for o, p in zip(d.opp, d.pos)]
