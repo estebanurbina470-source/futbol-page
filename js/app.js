@@ -77,6 +77,8 @@ const dull = h => Math.max(...[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)
 const team2 = p => { const [, c, t] = TEAMS[p.team]; return `--c:${c};--t:${t};--glow:${dull(c) ? `color-mix(in oklab, ${t}, #0d1013 42%)` : c}` };
 const credit = p => { const f = PHOTOS[p.id]; return f ? `<p class="by"><a href="${f.page}">Photo: ${f.by}, ${f.license}${f.whole ? '' : ', background removed'}</a></p>` : '' };
 const bust = (p, big) => `<span class="photo bust ${big ? 'big' : ''}" style="${team2(p)}" aria-hidden="true"><svg viewBox="0 0 120 140" preserveAspectRatio="xMidYMax slice"><path d="M43 74h34v26H43z" fill="#8d959d"/><path d="M60 18c16 0 25 11 25 28 0 19-11 36-25 36S35 65 35 46c0-17 9-28 25-28z" fill="#a9b0b7"/><path d="M4 140c0-29 10-41 38-48 4 9 11 13 18 13s14-4 18-13c28 7 38 19 38 48z" fill="var(--c)"/><path d="M42 92c4 9 11 13 18 13s14-4 18-13l5 1.500c-4 11-13 17-23 17s-19-6-23-17z" fill="var(--t)"/>${big && p.num ? `<text x="59" y="138">${p.num}</text>` : ''}</svg></span>`;
+// Fit to show very large: a sharp photo with the face open.
+const face = p => PHOTOS[p.id] && !PHOTOS[p.id].soft && !PHOTOS[p.id].helmet;
 const SPOT = Object.fromEntries(Object.keys(PHOTOS).map((id, i) => [id, i]));
 const photo = (p, big) => { const n = SPOT[p.id]; if (n == null) return bust(p, big);
   // Sheets are cut with an SVG window 48 by 56 units, so one download serves many players.
@@ -326,7 +328,7 @@ const headToHead = () => { const a = +myTotal().toFixed(1), b = +foeTotal().toFi
   return `<div class="h2h"><div class="${a >= b ? 'lead' : ''}"><span>Your team</span><b>${a.toFixed(1)}</b></div><div class="${b > a ? 'lead' : ''}"><span>${RIVAL}</span><b>${b.toFixed(1)}</b></div><i style="width:${a + b ? 100 * a / (a + b) : 50}%"></i></div><p class="cap">Points from finished games only. Expected to finish ${finish(starters()).toFixed(1)} to ${finish(RIVALS).toFixed(1)}.</p>` };
 PAGES.team = () => {
   const ours = starters().map(i => PLAYERS[i]), theirs = RIVALS.map(i => PLAYERS[i]), worth = p => p.actual ?? (p.out ? 0 : p.proj);
-  const star = l => l.filter(p => PHOTOS[p.id] && !PHOTOS[p.id].soft && !SKIP.includes(p.id)).sort((a, b) => worth(b) - worth(a))[0] || l[0];
+  const star = l => l.filter(p => face(p) && !SKIP.includes(p.id)).sort((a, b) => worth(b) - worth(a))[0] || l[0];
   const side = (name, l, now) => { const p = star(l); return `<div class="half" style="${team2(p)}">${photo(p, 1)}<span><b>${name}</b><strong>${now.toFixed(1)}</strong>${finish(l.map(p => p.id)).toFixed(1)} expected at the end</span></div>` };
   const cell = p => `<div class="man">${photo(p)}<div>${link(p)}<small>${p.team} ${versus(p)}<br>${when(p)}</small></div><p class="pts ${p.actual == null ? 'soon' : ''}"><b>${worth(p).toFixed(1)}</b><small>${p.actual == null ? 'expected' : 'points'}</small></p></div>`;
   const bench = p => { const r = rivalFor(p); return rung(p, null, r ? `<button class="btn" data-do="swap" data-in="${p.id}" aria-label="Start ${p.name} over ${r.name}">Start over ${last(r)} <small>${signed(p.proj - r.proj, 1)}</small></button>` : `<small class="none">${locked(p) ? 'Locked' : 'No open spot'}</small>`) };
@@ -367,7 +369,7 @@ function stories(lead) {
 const CUT = { QB: 12, RB: 24, WR: 24, TE: 12 }, SKIP = ['ashton-jeanty']; // SKIP: never lead with these players.
 const gap = (a, b) => Math.abs(a.proj - b.proj) + Math.abs(a.score - b.score) / 10 + (a.rank + b.rank) / CUT[a.pos] / 4;
 function opener() {
-  const lead = p => PHOTOS[p.id] && !PHOTOS[p.id].soft && !SKIP.includes(p.id), close = l => l.sort((x, y) => gap(...x) - gap(...y))[0];
+  const lead = p => face(p) && !SKIP.includes(p.id), close = l => l.sort((x, y) => gap(...x) - gap(...y))[0];
   const own = store.get('lineup-2026') ? close(MINE.map(i => PLAYERS[i]).filter(p => !slotOf(p.id) && !p.out && lead(p)).map(p => [rivalFor(p), p]).filter(([q]) => q && !q.out && lead(q))) : null;
   if (own) return [...own, true];
   return [...close(Object.keys(GROUP).flatMap(k => { const l = fresh(k).filter(p => p.rank <= CUT[k] && lead(p)); return l.flatMap((a, i) => l.slice(i + 1).map(b => [a, b])) })), false];
