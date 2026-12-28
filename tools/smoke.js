@@ -14,13 +14,18 @@ const url = 'file://' + path.resolve(process.argv[2] || '.', 'index.html');
     await page.goto(url);
     const out = await page.evaluate(async full => {
       const out = [], teams = Object.keys(TEAMS), ids = Object.keys(PLAYERS), wait = () => new Promise(r => setTimeout(r, 5));
-      const pages = ['home', 'scores-all', 'standings', 'standings-playoffs', 'standings-simulator', 'stats', 'stats-teams', 'teams', 'fantasy', 'rankings', 'rankings-te', 'matchups', 'team', 'leagues', 'about',
-        ...LEAGUE.games.map(g => 'scores-' + g[0]).filter((x, i, a) => a.indexOf(x) === i), ...teams.map(t => 'team-' + t.toLowerCase()), ...(full ? ids : ids.slice(0, 12)).flatMap(i => [`player-${i}/season`, `player-${i}/fantasy`])];
+      const pages = ['home', 'scores-all', 'standings', 'standings-playoffs', 'standings-simulator', 'stats', 'stats-teams', 'stats-coaches', 'teams', 'fantasy', 'rankings', 'rankings-te', 'matchups', 'team', 'leagues', 'about',
+        ...LEAGUE.games.map(g => 'scores-' + g[0]).filter((x, i, a) => a.indexOf(x) === i), ...teams.map(t => 'team-' + t.toLowerCase()), ...teams.map(t => 'coach-' + t.toLowerCase()), ...(full ? ids : ids.slice(0, 12)).flatMap(i => [`player-${i}/season`, `player-${i}/fantasy`])];
       const look = name => { const el = document.querySelector('#page'), t = el.innerText;
         if (t.length < 150) out.push(`${name} is empty`);
         if (/\bNaN\b|undefined|\bnull\b|Infinity/.test(t)) out.push(`${name} shows a hole`);
         if (document.documentElement.scrollWidth > innerWidth) out.push(`${name} is too wide`) };
       for (const p of pages) { location.hash = p; await wait(); look(p) }
+      // Everyone on a roster, opened from his team's page. On the other days a few from each team.
+      for (const t of teams) {
+        location.hash = 'team-' + t.toLowerCase(); await wait(); const l = [...document.querySelectorAll('.mates a')].map(a => a.hash.slice(1)); if (l.length < 44) out.push(`the roster of ${t} has ${l.length} players`);
+        for (const p of full ? l : l.filter((_, i) => i % 23 === 0)) { location.hash = p; for (let i = 0; i < 400 && (i < 1 || /Loading his numbers/.test(document.querySelector('#page').innerText)); i++) await wait(); look(p); if (/could not load|Loading his|not found/.test(document.querySelector('#page').innerText)) out.push(`${p} did not load`) }
+      }
       // The simulator counts seeds by itself, so it has to agree with the standings. Then play the season out twice.
       const odds = makeOdds(LEAGUE), own = odds.seeds(...odds.scores(() => null)).map(l => l.map(i => odds.ID[i]).join());
       if (own[0] !== LEAGUE.seeds.AFC.join() || own[1] !== LEAGUE.seeds.NFC.join()) out.push('the simulator and the standings disagree on the seeds');

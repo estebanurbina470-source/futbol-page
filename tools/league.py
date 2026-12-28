@@ -10,6 +10,8 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
+import coaches
+import lines as line_up
 import schedule
 
 folder, year = sys.argv[1], int(sys.argv[2])
@@ -197,38 +199,20 @@ for gid, v in box[box.position.isin(['QB', 'RB', 'WR', 'TE'])].groupby('game_id'
     stars[gid] = [[r.player_display_name, r.position, r.team, tag(r.player_display_name, r.position), line(r), num(shirt.get(r.player_id, 0))] for r in m.itertuples()]
 
 # ---------- Season lines for everyone with a player page, each number ranked at the position
-def rating(t):
-    a = t.attempts
-    part = [(t.completions / a - .3) * 5, (t.passing_yards / a - 3) * .25, t.passing_tds / a * 20, 2.375 - t.passing_interceptions / a * 25]
-    return sum(x.clip(0, 2.375) for x in part) / 6 * 100
-
-
 tot = s.groupby('player_id').sum(numeric_only=True)
 tot['games'] = s.groupby('player_id').game_id.nunique()
-tot['pos'], tot['rate'] = who.pos, rating(tot)
+tot['pos'] = who.pos
 team_games = max(n.values())
-# name: (value, lower is better, the least work needed to be ranked on it)
-throws, runs, hands = tot.attempts >= 14 * team_games, tot.carries >= 6.25 * team_games, tot.receptions >= 1.875 * team_games
-LINES = {
-    'QB': [(tot.passing_yards, 0, None), (tot.passing_tds, 0, None), (tot.passing_interceptions, 1, throws), (100 * tot.completions / tot.attempts, 0, throws), (tot.passing_yards / tot.attempts, 0, throws), (tot.rate, 0, throws), (tot.rushing_yards, 0, None), (tot.rushing_tds, 0, None)],
-    'RB': [(tot.rushing_yards, 0, None), (tot.rushing_tds, 0, None), (tot.carries, 0, None), (tot.rushing_yards / tot.carries, 0, runs), (tot.rushing_first_downs, 0, None), (tot.receptions, 0, None), (tot.receiving_yards, 0, None), (tot.fumbles_lost_total, 1, runs)],
-    'WR': [(tot.receiving_yards, 0, None), (tot.receptions, 0, None), (tot.receiving_tds, 0, None), (tot.targets, 0, None), (100 * tot.receptions / tot.targets, 0, hands), (tot.receiving_yards / tot.receptions, 0, hands), (tot.receiving_yards_after_catch, 0, None), (tot.receiving_first_downs, 0, None)]}
-LINES['TE'] = LINES['WR']
 lines = {}
 latest = {t: int(ended[(ended.home_team == t) | (ended.away_team == t)].week.max()) for t in DIV}
 recent = min(WEEK, schedule.REGULAR) - 1  # the game log in stats.js stops before this week's games
-for pos in LINES:
-    cols = []
-    for v, low, enough in LINES[pos]:
-        v = v[tot.pos == pos].round(4)
-        v2 = v[enough[v.index]] if enough is not None else v
-        cols.append((v, v2.rank(ascending=bool(low), method='min'), len(v2) if enough is not None else 0))
+for pos, cols in line_up.ranked(line_up.skill(tot, team_games), tot.pos).items():
     for i in tot.index[tot.pos == pos]:
         k = tag(who.name[i], pos)
         if not k: continue
         x = box[(box.player_id == i) & (box.week >= recent)]
         assert k not in lines, k
-        lines[k] = [int(tot.games[i]), [[0 if pd.isna(v.get(i)) else round(float(v[i]), 2), int(rk.get(i, 0)), size] for v, rk, size in cols], []]
+        lines[k] = [int(tot.games[i]), [line_up.cell(i, *c) for c in cols], []]
         for q in x.itertuples():  # his newest games, playoffs included, in the columns of the game log
             opp = ('at ' if q.game_id.endswith('_' + q.opponent_team) else 'vs ') + q.opponent_team
             got = [q.completions, q.attempts, q.passing_yards, q.passing_tds, q.passing_interceptions, q.rushing_yards, q.rushing_tds] if pos == 'QB' else [None, q.carries, q.rushing_yards, q.targets, q.receptions, q.receiving_yards, q.rushing_tds + q.receiving_tds]
@@ -257,7 +241,7 @@ for r in q.head(6).itertuples():
 utc = lambda x: datetime.fromisoformat(f'{x.gameday}T{x.gametime}').replace(tzinfo=ZoneInfo('America/New_York')).astimezone(ZoneInfo('UTC')).strftime('%Y-%m-%dT%H:%MZ')
 games = [[int(x.week), x.gameday, datetime.fromisoformat(f'{x.gameday}T{x.gametime}').strftime('%-I:%M %p'), utc(x), x.away_team, x.home_team]
          + ([int(x.away_score), int(x.home_score), int(x.overtime), round(float(x.spread_line), 1)] if pd.notna(x.home_score) else []) for x in g.itertuples()]
-out = dict(week=WEEK, show=int(SHOW), season=year, through=datetime.fromisoformat(ended.gameday.max()).strftime('%a, %b %-d'), divs=divs, seeds=seeds, power=POWER, stars=stars, plays=plays, leaders=leaders, teams=teams, lines=lines)
+out = dict(week=WEEK, show=int(SHOW), season=year, through=datetime.fromisoformat(ended.gameday.max()).strftime('%a, %b %-d'), divs=divs, seeds=seeds, power=POWER, stars=stars, plays=plays, leaders=leaders, teams=teams, coaches=coaches.staff(folder, g, done, b), duels=coaches.duels(folder, g), lines=lines)
 js = f'/* Made by tools/league.py. The {year} season through {out["through"]}. Data: nflverse (CC BY 4.0). Standings and seeds are our own count, with the NFL tiebreakers. */\nconst LEAGUE = {{\n'
 js += ''.join(f'  {json.dumps(k)}: {json.dumps(v)},\n' for k, v in out.items() if k != 'lines') + '  "lines": {\n' + ',\n'.join(f'    {json.dumps(k)}: {json.dumps(v)}' for k, v in lines.items()) + '\n  },\n' + '  "games": [\n' + ',\n'.join('    ' + json.dumps(x) for x in games) + '\n  ]\n};\n'
 open('js/league.js', 'w').write(js)

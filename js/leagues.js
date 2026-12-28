@@ -6,7 +6,9 @@
 const LIVE = { hosts: ['estebanurbina470-source.github.io'], url: 'https://atmwcbvoqjhatieclzow.supabase.co', key: 'sb_publishable_WzwruJSLqlKWP2559RkXhQ_c27kuUVY' };
 const SCORING = { ppr: ['PPR', '1 point per catch'], half: ['Half PPR', 'Half a point per catch'], standard: ['Standard', 'No points for catches'] };
 const SIZES = [8, 10, 12, 14], CLOCKS = { 30: '30 seconds', 60: '1 minute', 90: '90 seconds', 28800: '8 hours' };
-const LEAGUE_SLOTS = 'QB, 2 RB, 2 WR, TE, flex and 6 bench';
+const LEAGUE_SLOTS = 'QB, 2 RB, 2 WR, TE, flex and 6 bench', WITH_COACH = 'QB, 2 RB, 2 WR, TE, flex, a head coach and 6 bench';
+// Coaches are in every practice draft. Set this to true once supabase/migrations/0004_coaches.sql has run in the database.
+const COACHES_LIVE = false;
 
 const deviceCloud = (store, KEY = 'leagues-preview') => {
   const read = () => store.get(KEY) || { me: null, leagues: [] }, write = d => store.set(KEY, d);
@@ -67,7 +69,7 @@ const liveCloud = async store => {
 
 /* The pages. `kit` is what app.js shares: small helpers, the page header, and ways to move and redraw. */
 function makeLeagues(kit) {
-  const { $, esc, crumbs, go, draw, season } = kit, live = LIVE.hosts.includes(location.hostname);
+  const { $, esc, crumbs, go, draw, season } = kit, live = LIVE.hosts.includes(location.hostname), SPOTS = !live || COACHES_LIVE ? WITH_COACH : LEAGUE_SLOTS;
   let cloud = live ? {} : deviceCloud(kit.store), ready = !live, half = false, sent = '', late = '', me = null, mine = [], now = null, route = '', wrong = '', sure = false;
   // Practice drafts stay on this device and need no account, also on the live site.
   const drill = deviceCloud(kit.store, 'practice-draft');
@@ -92,11 +94,11 @@ function makeLeagues(kit) {
   const DRILL = '<section class="drill"><h2>Practice a draft</h2><p>Draft against the computer whenever you like. No account needed.</p><a class="btn" href="#practice">Start a practice draft</a></section>';
 
   const page = {
-    practice: () => { const l = now, on = stageOf(l || {}) === 'on'; return crumbs('Practice draft', 'You against the computer, with the same rules as a real league.') + `<div class="w narrow">${on ? `<section class="invite"><h2>You have a draft open</h2><p>${l.teams.length} teams, ${l.room.picks.length} of ${l.size * Draft.ROUNDS} picks made.</p><a class="btn" href="#practice-draft">Go back to it</a></section>` : ''}<form id="drill" class="form">
+    practice: () => { const l = now, on = stageOf(l || {}) === 'on'; return crumbs('Practice draft', 'You against the computer, with the same rules as a real league.') + `<div class="w narrow">${on ? `<section class="invite"><h2>You have a draft open</h2><p>${l.teams.length} teams, ${l.room.picks.length} of ${l.size * (l.room.rounds || 13)} picks made.</p><a class="btn" href="#practice-draft">Go back to it</a></section>` : ''}<form id="drill" class="form">
         <fieldset><legend>Teams</legend>${pick('size', SIZES.map(n => [n, n]), 10, 'quad')}</fieldset>
         <fieldset><legend>Scoring</legend>${pick('scoring', Object.entries(SCORING).map(([k, v]) => [k, ...v]), 'ppr')}</fieldset>
         <fieldset><legend>Time for each of your picks</legend>${pick('clock', Object.entries(CLOCKS).slice(0, 3), 60, 'quad wide')}</fieldset>
-        <p class="note">You pick 13 players: ${LEAGUE_SLOTS}. ${on ? 'Starting again replaces the draft you have open.' : ''}</p>${oops()}<button class="btn dark">Start drafting</button></form></div>` },
+        <p class="note">You pick 13 players and a head coach: ${WITH_COACH}. A coach scores 6 for a win and 3 for a tie, with 2 more for winning by ten or more and 2 more for winning as the underdog. ${on ? 'Starting again replaces the draft you have open.' : ''}</p>${oops()}<button class="btn dark">Start drafting</button></form></div>` },
 
     list: () => me
       ? crumbs('Leagues', `Playing as ${esc(me.name)}.`) + `<div class="w side"><div>${note}<div class="bar"><h2>Your leagues</h2></div>${mine.length ? mine.map(l => `<a class="mylg" href="#league-${l.code}"><b>${esc(l.name)}</b><span>${l.teams.length} of ${l.size} teams<small>${{ on: 'Drafting now', done: 'Draft done' }[stageOf(l)] || `Draft: ${when(l.draft)}`}</small></span></a>`).join('') : '<p class="none">You are not in a league yet. Create one and send your friends the link, or enter the code someone sent you.</p>'}
@@ -109,7 +111,7 @@ function makeLeagues(kit) {
         <fieldset><legend>Scoring</legend>${pick('scoring', Object.entries(SCORING).map(([k, v]) => [k, ...v]), 'ppr')}</fieldset>
         <fieldset><legend>Time for each draft pick</legend>${pick('clock', Object.entries(CLOCKS), 60, 'quad wide')}</fieldset>
         <p><label for="ldraft">Draft day and time</label><input id="ldraft" name="draft" type="datetime-local"><small>You can leave this empty and set it later.</small></p>
-        <p class="note">Each team starts ${LEAGUE_SLOTS}. Kickers and defenses are not included yet.</p>${oops()}
+        <p class="note">Each team starts ${SPOTS}. Kickers and defenses are not included yet.</p>${oops()}
         <button class="btn dark">Create league</button></form></div>` : page.gate('Create a league', 'First, tell us who you are.'),
 
     gate: (h, t) => crumbs(h, t) + `<div class="w narrow">${note}${signIn('Create your account')}</div>`,
@@ -120,7 +122,7 @@ function makeLeagues(kit) {
         ${open ? '' : `<section class="invite"><h2>${stage === 'done' ? 'See how you drafted' : stage ? 'The draft is on' : 'Ready to draft'}</h2><p>${stage === 'done' ? 'Every team, every pick and how the starters compare.' : stage ? 'Your league is picking right now.' : boss ? 'Tell everyone to open the draft room, then start when you are ready.' : 'Open the draft room and wait there. It begins when the host starts it.'}</p><a class="btn" href="#draft-${l.code}">${stage === 'done' ? 'See the results' : 'Go to the draft room'}</a></section>`}
         <div class="bar"><h2>Teams</h2></div><ol class="spots">${l.teams.map((t, i) => `<li>${crest(t, i)}<span><b>${esc(t.name)}</b><small>${esc(t.by)}${t.user === l.owner ? ', runs the league' : ''}${t.user === me?.id ? ' (you)' : ''}</small></span></li>`).join('')}${Array.from({ length: open }, () => '<li class="open"><i class="crest"></i><span>Open spot</span></li>').join('')}</ol>
         ${!live ? `<p class="row"><a class="btn" href="#join-${l.code}">See what a friend sees</a>${open ? `<button class="btn" data-do="lgfill" data-b="${l.code}">Fill with practice teams</button>` : ''}</p>` : ''}</div>
-        <aside><h2>League rules</h2><table class="t"><tr><td class="l">Season</td><td>${season}</td></tr><tr><td class="l">Scoring</td><td>${SCORING[l.scoring][0]}</td></tr><tr><td class="l">Draft</td><td>${when(l.draft)}</td></tr><tr><td class="l">Draft order</td><td>Snake, random start</td></tr><tr><td class="l">Time per pick</td><td>${CLOCKS[l.clock]}</td></tr><tr><td class="l">Lineup</td><td class="wrap">${LEAGUE_SLOTS}</td></tr><tr><td class="l">Entry fee</td><td>None</td></tr></table>
+        <aside><h2>League rules</h2><table class="t"><tr><td class="l">Season</td><td>${season}</td></tr><tr><td class="l">Scoring</td><td>${SCORING[l.scoring][0]}</td></tr><tr><td class="l">Draft</td><td>${when(l.draft)}</td></tr><tr><td class="l">Draft order</td><td>Snake, random start</td></tr><tr><td class="l">Time per pick</td><td>${CLOCKS[l.clock]}</td></tr><tr><td class="l">Lineup</td><td class="wrap">${SPOTS}</td></tr><tr><td class="l">Entry fee</td><td>None</td></tr></table>
         <p class="note">Snake means the order turns around each round, so whoever picks last in one round picks first in the next.</p>
         ${boss && !stage ? `<form id="movedraft" class="form"><p><label for="newdraft">${l.draft ? 'Move the draft' : 'Set the draft time'}</label><input id="newdraft" name="draft" type="datetime-local" required></p>${oops()}<button class="btn">Save</button></form>` : ''}
         ${stage && !boss ? '' : `<p class="row">${sure ? `<button class="btn dark" data-do="lgleave" data-b="${l.code}">${boss ? 'Yes, delete it' : 'Yes, leave'}</button><button class="btn" data-do="lgstay">Keep it</button>` : `<button class="btn" data-do="lgask">${boss ? 'Delete league' : 'Leave league'}</button>`}</p>${sure && boss ? '<p class="note">This removes the league for everyone in it.</p>' : ''}`}</aside></div>` },

@@ -68,7 +68,7 @@ const madeOf = p => p.actual ?? 0;
   for (const k in LINEUP) { const q = sub(LINEUP[k]), i = MINE.indexOf(LINEUP[k]); LINEUP[k] = q; MINE[i] = q }
   MINE.forEach((i, n) => MINE[n] = sub(i)); RIVALS.forEach((i, n) => RIVALS[n] = sub(i, SLOTS[n].pos)); }
 
-const st = { logs: {}, step: {}, lineup: { ...LINEUP }, sort: { rankings: ['proj', -1], matchups: ['WR', -1], adv: ['epa', -1], clubs: ['t0', -1] }, versus: {} };
+const st = { logs: {}, step: {}, lineup: { ...LINEUP }, sort: { rankings: ['proj', -1], matchups: ['WR', -1], adv: ['epa', -1], clubs: ['t0', -1], coaches: ['c0', -1] }, versus: {} };
 const slotOf = id => SLOTS.find(s => st.lineup[s.id] === id), mine = id => MINE.includes(id);
 const starters = () => SLOTS.map(s => st.lineup[s.id]);
 // The player on your team who could trade places with this one before kickoff.
@@ -86,7 +86,8 @@ const bust = (p, big) => `<span class="photo bust ${big ? 'big' : ''}" style="${
 // Fit to show very large: a sharp photo with the face open.
 const face = p => mug(p) || PHOTOS[p.id] && !PHOTOS[p.id].soft && !PHOTOS[p.id].helmet;
 const SPOT = Object.fromEntries(Object.keys(PHOTOS).map((id, i) => [id, i]));
-const photo = (p, big) => { const own = mug(p);
+const photo = (p, big) => { if (p.pos === 'HC') return `<span class="photo badge2 ${big ? 'big' : ''}" style="${team2(p)}" aria-hidden="true">${OFFICIAL ? crestOf(p.team) : `<svg viewBox="0 0 120 140"><text x="60" y="88">${p.team}</text></svg>`}</span>`; // a coach has no shirt number, so his club stands in
+  const own = mug(p);
   if (own) return `<span class="photo mug ${big ? 'big' : ''}" style="${team2(p)}" ${big ? `role="img" aria-label="${p.name}"` : 'aria-hidden="true"'}>${OFFICIAL.shot(own, big)}</span>`;
   const n = SPOT[p.id]; if (n == null) return bust(p, big);
   // Sheets are cut with an SVG window 48 by 56 units, so one download serves many players.
@@ -240,14 +241,15 @@ async function ask(text) {
 }
 // The chat on team pages and season pages, and on the front page when t is empty. Same analyst, with the team numbers and results in front of it.
 async function askTeam(t, text) {
-  const log = NFL.logs[t] ??= [], box = () => (!t ? view === 'home' : PLAYERS[t] ? view === 'player' && mode === 'season' && pid === t : view === 'oneteam' && arg === t) ? $('#tlog') : null, put = m => { log.push(m); box()?.insertAdjacentHTML('beforeend', NFL.bubble(m)); return m };
-  put(['me', text]); const past = log.slice(0, -1).filter(m => m[0] !== 'fact').slice(-6), club = TEAMS[t] ? t : PLAYERS[t]?.team, msg = put(['say', 'Thinking…']), set = v => { msg[1] = v; const el = box()?.lastElementChild; if (el) el.textContent = v };
+  const log = NFL.logs[t] ??= [], coach = t.startsWith('coach-') ? t.slice(6) : '', box = () => (!t ? view === 'home' : coach ? view === 'headcoach' && arg === coach : PLAYERS[t] ? view === 'player' && mode === 'season' && pid === t : TEAMS[t] ? view === 'oneteam' && arg === t : view === 'person' && arg === t) ? $('#tlog') : null, put = m => { log.push(m); box()?.insertAdjacentHTML('beforeend', NFL.bubble(m)); return m };
+  put(['me', text]); const past = log.slice(0, -1).filter(m => m[0] !== 'fact').slice(-6), man = NFL.people.get(t), club = TEAMS[t] ? t : coach || PLAYERS[t]?.team || man?.team, msg = put(['say', 'Thinking…']), set = v => { msg[1] = v; const el = box()?.lastElementChild; if (el) el.textContent = v };
   busy = true;
   try {
     const sample = await Promise.race([aiReady, new Promise(r => setTimeout(r, 6000, null))]);
     if (!sample) return set(ASK.on ? await askServer(text, [...(PLAYERS[t] ? [PLAYERS[t]] : []), ...named(text)], [club, ...NFL.named(text)].filter(Boolean), past.map(([w, c]) => ({ me: w === 'me', text: c }))) : 'Open questions aren’t switched on yet. Type a player or a team to see the numbers one stat at a time.');
+    const others = [...new Set([...(man && !PLAYERS[t] ? [man] : []), ...await NFL.people.named(text)])].map(NFL.people.facts).join('\n');
     const talk = [...past, ['me', text]].map(([w, c]) => `${w === 'me' ? 'User' : 'You'}: ${c}`).join('\n');
-    const r = await sample([{ role: 'user', content: `${brief(named(text), [...new Set([club, ...NFL.named(text)])].filter(Boolean))}\n${TEAMS[t] ? `The user is on the page of the ${NFL.full(t)}.` : t ? `The user is on the season page of ${PLAYERS[t].name}.` : 'The user is on the front page.'}\n\nThe conversation so far:\n${talk}\n\nAnswer the last message.` }], { cache: false, onText: v => set(v.text) });
+    const r = await sample([{ role: 'user', content: `${brief(named(text), [...new Set([club, ...NFL.named(text)])].filter(Boolean))}\n${others}\n${TEAMS[t] ? `The user is on the page of the ${NFL.full(t)}.` : coach ? `The user is on the page of ${NFL.people.coachName(coach)}, head coach of the ${NFL.full(coach)}.` : man && !PLAYERS[t] ? `The user is on the page of ${man.name}.` : t ? `The user is on the season page of ${PLAYERS[t].name}.` : 'The user is on the front page.'}\n\nThe conversation so far:\n${talk}\n\nAnswer the last message.` }], { cache: false, onText: v => set(v.text) });
     set(r.text.trim() || 'I don’t have an answer for that one.');
   } catch (e) { set(e?.code === 'rate_limited' ? 'Too many questions at once. Give it a minute and ask again.' : 'I couldn’t answer that. The player and team pages still work.') } finally { busy = false }
 }
@@ -443,8 +445,14 @@ let view = 'home', arg = '', mode = 'season'; // mode: which tab of a player pag
 // Late in a season, new leagues are for the next one.
 const leagues = makeLeagues({ $, esc, photo, team2, nth, chip, last, calm, GROUP, PLAYERS, SEASON: `Weeks 1 to ${INFO.week - 1} of ${INFO.season}`, store, crumbs, go: h => go(h), draw: () => { if (view === 'leagues') draw() }, show: () => show(), season: INFO.season + (INFO.week > 12 ? 1 : 0) });
 PAGES.leagues = leagues.view;
-const NFL = makeNFL({ $, esc, photo, team2, face, chip, grade, nth, cap, signed, crumbs, grid, st, PLAYERS, SKIP, waiting, credit, last, GROUP, ONE, season, LOG, store });
-Object.assign(PAGES, { home: NFL.home, scores: NFL.scores, standings: NFL.standings, stats: NFL.stats, teams: NFL.teams, oneteam: NFL.club });
+// Names and numbers of the full rosters arrive after the page. Show them where they are wanted, but never under someone's typing.
+function redraw(what, t) {
+  if (what === 'names' ? !['home', 'stats', 'scores', 'oneteam', 'person'].includes(view) : view !== 'person' || NFL.people.get(arg)?.team !== t) return;
+  if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && $('#page').contains(document.activeElement)) return;
+  const y = scrollY; draw(); scrollTo(0, y);
+}
+const NFL = makeNFL({ $, esc, photo, team2, face, chip, grade, nth, cap, signed, crumbs, grid, st, PLAYERS, SKIP, waiting, credit, last, GROUP, ONE, season, LOG, store, redraw });
+Object.assign(PAGES, { person: NFL.people.person, headcoach: NFL.people.coach, home: NFL.home, scores: NFL.scores, standings: NFL.standings, stats: NFL.stats, teams: NFL.teams, oneteam: NFL.club });
 // The Fantasy pages share one menu entry and carry their own row of links.
 const FANTASY = [['fantasy', 'Start or sit'], ['rankings', 'Rankings'], ['matchups', 'Matchups'], ['team', 'My lineup'], ['leagues', 'Leagues']];
 const fantasyPlayer = () => view === 'player' && mode === 'fantasy', isFantasy = () => FANTASY.some(([k]) => k === view) || fantasyPlayer();
@@ -457,9 +465,9 @@ function draw() {
 function show() {
   const h = location.hash.slice(1), [slug, tab1] = h.startsWith('player-') ? h.slice(7).split('/') : [];
   // A player opened from a Fantasy page keeps the fantasy view. Everyone else sees the season.
-  if (slug && PLAYERS[slug]) { mode = tab1 === 'fantasy' || tab1 !== 'season' && isFantasy() ? 'fantasy' : 'season'; view = 'player'; pid = slug } else if (leagues.owns(h)) view = 'leagues'; else if (h.startsWith('rankings')) { view = 'rankings'; arg = h.slice(9).toUpperCase() } else {
+  if (slug && PLAYERS[slug]) { mode = tab1 === 'fantasy' || tab1 !== 'season' && isFantasy() ? 'fantasy' : 'season'; view = 'player'; pid = slug } else if (slug) { view = 'person'; arg = slug } else if (leagues.owns(h)) view = 'leagues'; else if (h.startsWith('rankings')) { view = 'rankings'; arg = h.slice(9).toUpperCase() } else {
     const [a, b] = h.split('-'); arg = '';
-    if (a === 'scores') { view = 'scores'; arg = b } else if (a === 'standings' || a === 'stats') { view = a; arg = b } else if (a === 'team' && TEAMS[b?.toUpperCase()]) { view = 'oneteam'; arg = b.toUpperCase() }
+    if (a === 'scores') { view = 'scores'; arg = b } else if (a === 'standings' || a === 'stats') { view = a; arg = b } else if (a === 'coach' && TEAMS[b?.toUpperCase()]) { view = 'headcoach'; arg = b.toUpperCase() } else if (a === 'team' && TEAMS[b?.toUpperCase()]) { view = 'oneteam'; arg = b.toUpperCase() }
     else view = { matchups: 'matchups', team: 'team', teams: 'teams', fantasy: 'fantasy', about: 'about' }[h] || 'home';
   }
   if (fantasyPlayer() && !logOf(pid).length) {
@@ -469,7 +477,7 @@ function show() {
   if ($('#q')) $('#q').value = '';
   if (view === 'leagues') leagues.open(h); else { leagues.leave(); draw() }
   if (fantasyPlayer() && logOf(pid).length < 3) $('#log').scrollTop = 0;
-  const tab = isFantasy() ? 'fantasy' : view === 'oneteam' ? 'teams' : view;
+  const tab = isFantasy() ? 'fantasy' : ['oneteam', 'headcoach', 'person'].includes(view) ? 'teams' : view;
   for (const a of document.querySelectorAll('nav a')) a.hash.slice(1).split('-')[0] === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   scrollTo(0, 0); hush();
 }
@@ -479,8 +487,12 @@ function find() {
   const t = plain($('#find').value.trim()); if (!t) return hush();
   const r = ALL.filter(p => plain(`${p.name} ${p.team} ${TEAMS[p.team][0]} ${p.pos}`).includes(t)).sort((a, b) => plain(b.name).includes(t) - plain(a.name).includes(t) || b.proj - a.proj).slice(0, 8);
   const clubs = Object.keys(TEAMS).filter(k => plain(`${NFL.full(k)} ${k}`).includes(t)).slice(0, 3);
-  $('#found').innerHTML = clubs.map(k => `<a role="option" href="#team-${k.toLowerCase()}"><span class="club" style="${team2({ team: k })}">${crestOf(k)}</span><span>${NFL.full(k)}<small>Team page</small></span></a>`).join('') + r.map(p => `<a role="option" href="#player-${p.id}">${photo(p)}<span>${p.name}<small>${p.pos}, ${TEAMS[p.team][0]}</small></span>${scoreChip(p)}</a>`).join('');
-  if (!$('#found').innerHTML) $('#found').innerHTML = '<p>No team or ranked player matches.</p>';
+  const bosses = Object.keys(TEAMS).filter(k => plain(`coach ${NFL.people.coachName(k)}`).includes(t) || clubs.length === 1 && k === clubs[0]).slice(0, 4), starts = p => plain(p.name).split(' ').some(w => w.startsWith(t.split(' ')[0]));
+  // Everyone else on a roster, by name. Those whose first or last name starts with what was typed come first.
+  const rest = t.length < 2 ? [] : NFL.people.find(p => plain(p.name).includes(t), 60).sort((a, b) => starts(b) - starts(a) || a.kind - b.kind).slice(0, Math.max(4, 10 - r.length));
+  $('#found').innerHTML = clubs.map(k => `<a role="option" href="#team-${k.toLowerCase()}"><span class="club" style="${team2({ team: k })}">${crestOf(k)}</span><span>${NFL.full(k)}<small>Team page</small></span></a>`).join('') + bosses.map(k => `<a role="option" href="#coach-${k.toLowerCase()}">${NFL.people.coachFace(k)}<span>${NFL.people.coachName(k)}<small>Coach, ${NFL.name(k)}</small></span></a>`).join('') + r.map(p => `<a role="option" href="#player-${p.id}">${photo(p)}<span>${p.name}<small>${p.pos}, ${TEAMS[p.team][0]}</small></span>${scoreChip(p)}</a>`).join('')
+    + rest.map(p => `<a role="option" href="#player-${p.id}">${photo(p)}<span>${esc(p.name)}<small>${NFL.people.SPOT[p.spot] || p.spot}, ${NFL.name(p.team)}</small></span></a>`).join('');
+  if (!$('#found').innerHTML) $('#found').innerHTML = `<p>${NFL.people.ready() ? 'No team, player or coach matches.' : 'Still loading the names. Try again in a moment.'}</p>`;
   $('#found').hidden = false; $('#find').setAttribute('aria-expanded', true);
 }
 const ACT = { ...leagues.act,
