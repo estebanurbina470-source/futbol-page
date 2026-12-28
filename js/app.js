@@ -422,6 +422,7 @@ PAGES.fantasy = () => {
       <h2>This week</h2>${headToHead()}<a class="more" href="#team">Go to my lineup</a></aside></div></div>
   <div class="w two"><div class="bar"><h2>Good matchups this week</h2><a class="more" href="#matchups">See all</a></div><div class="soft">${['QB', 'RB', 'WR', 'TE'].map(k => best(k)[0]).map(q => `<a href="#player-${q.id}">${photo(q, 1)}<span><b>${q.name}</b>${versus(q)}, ${status(q)}<small>${TEAMS[foe(q)][0]} allows ${soft(q).v.toFixed(1)} a game to ${GROUP[q.pos]}, ${nth(soft(q).r)} easiest of 32</small></span></a>`).join('')}</div></div>`;
 };
+PAGES.report = id => NFL.game(id);
 PAGES.about = () => crumbs('How the score works', `The ${BRAND.score} is our own calculation, from 0 to 100.`) + `<div class="w prose"><p>${RULES.replace('\n\n', '</p><p>')}</p><h2>The six stats and what they can add or take away</h2><div class="scroll"><table class="t"><thead><tr><th class="l">Position</th><th class="l">Stats, with the most points each can move the score</th></tr></thead>${Object.keys(GROUP).map(k => `<tr><td class="l">${ONE[k]}</td><td class="l wrap">${STATS[k].map((d, i) => `${d.name} ${WEIGHTS[k][i]}`).join(', ')}</td></tr>`).join('')}</table></div>
   <h2>Where the data comes from</h2><p>Stats and plays come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> under CC BY 4.0. Snap counts come from Pro Football Reference via nflverse. Drops, blitzes, contested catches and risky throws were charted by <a href="https://ftndata.com">FTN Data</a>, via nflverse, under CC BY-SA 4.0, and our advanced stats file is shared under the same license. We combined and summarised them. The six stats run through ${UPTO} of ${INFO.season}, and scores run through ${INFO.scores}. Injury reports can change right up to kickoff, so check them before you set a real lineup.</p>${OFFICIAL ? `<h2>Logos and headshots</h2><p>${OFFICIAL.note}</p>` : `<h2 id="credits">Photo credits</h2><p>The photos come from Wikimedia Commons and are free to use with credit. Each one is cropped to the same shape, with the background removed. Some show a player with a former team or in college. Players without a free photo get a portrait in team colours. This site is not connected with the NFL or its clubs.</p><ul class="credits">${Object.entries(PHOTOS).filter(([i]) => PLAYERS[i]).map(([i, f]) => `<li>${link(PLAYERS[i])}: <a href="${f.page}">${esc(f.by)}</a>, ${f.terms ? `<a href="${f.terms}">${f.license}</a>` : f.license}</li>`).join('')}</ul>`}</div>`;
 
@@ -447,7 +448,7 @@ const leagues = makeLeagues({ $, esc, photo, team2, nth, chip, last, calm, GROUP
 PAGES.leagues = leagues.view;
 // Names and numbers of the full rosters arrive after the page. Show them where they are wanted, but never under someone's typing.
 function redraw(what, t) {
-  if (what === 'names' ? !['home', 'stats', 'scores', 'oneteam', 'person'].includes(view) : view !== 'person' || NFL.people.get(arg)?.team !== t) return;
+  if (what === 'game' ? view !== 'report' || arg !== t : what === 'names' ? !['home', 'stats', 'scores', 'report', 'oneteam', 'person'].includes(view) : view !== 'person' || NFL.people.get(arg)?.team !== t) return;
   if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && $('#page').contains(document.activeElement)) return;
   const y = scrollY; draw(); scrollTo(0, y);
 }
@@ -467,7 +468,7 @@ function show() {
   // A player opened from a Fantasy page keeps the fantasy view. Everyone else sees the season.
   if (slug && PLAYERS[slug]) { mode = tab1 === 'fantasy' || tab1 !== 'season' && isFantasy() ? 'fantasy' : 'season'; view = 'player'; pid = slug } else if (slug) { view = 'person'; arg = slug } else if (leagues.owns(h)) view = 'leagues'; else if (h.startsWith('rankings')) { view = 'rankings'; arg = h.slice(9).toUpperCase() } else {
     const [a, b] = h.split('-'); arg = '';
-    if (a === 'scores') { view = 'scores'; arg = b } else if (a === 'standings' || a === 'stats') { view = a; arg = b } else if (a === 'coach' && TEAMS[b?.toUpperCase()]) { view = 'headcoach'; arg = b.toUpperCase() } else if (a === 'team' && TEAMS[b?.toUpperCase()]) { view = 'oneteam'; arg = b.toUpperCase() }
+    if (a === 'game') { view = 'report'; arg = b } else if (a === 'scores') { view = 'scores'; arg = b } else if (a === 'standings' || a === 'stats') { view = a; arg = b } else if (a === 'coach' && TEAMS[b?.toUpperCase()]) { view = 'headcoach'; arg = b.toUpperCase() } else if (a === 'team' && TEAMS[b?.toUpperCase()]) { view = 'oneteam'; arg = b.toUpperCase() }
     else view = { matchups: 'matchups', team: 'team', teams: 'teams', fantasy: 'fantasy', about: 'about' }[h] || 'home';
   }
   if (fantasyPlayer() && !logOf(pid).length) {
@@ -477,7 +478,7 @@ function show() {
   if ($('#q')) $('#q').value = '';
   if (view === 'leagues') leagues.open(h); else { leagues.leave(); draw() }
   if (fantasyPlayer() && logOf(pid).length < 3) $('#log').scrollTop = 0;
-  const tab = isFantasy() ? 'fantasy' : ['oneteam', 'headcoach', 'person'].includes(view) ? 'teams' : view;
+  const tab = isFantasy() ? 'fantasy' : view === 'report' ? 'scores' : ['oneteam', 'headcoach', 'person'].includes(view) ? 'teams' : view;
   for (const a of document.querySelectorAll('nav a')) a.hash.slice(1).split('-')[0] === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   scrollTo(0, 0); hush();
 }
@@ -509,7 +510,7 @@ const ACT = { ...leagues.act,
   sort: b => { const { t, k } = b.dataset, s = st.sort[t], x = $('.scroll').scrollLeft; st.sort[t] = [k, s[0] === k ? -s[1] : ['name', 'opp', 'team', 'faces'].includes(k) ? 1 : -1]; draw(); $('.scroll').scrollLeft = x; $(`[data-t="${t}"][data-k="${k}"]`).focus({ preventScroll: true }) },
   view: b => { st.table = b.dataset.b; draw(); $(`[data-do=view][aria-pressed=true]`).focus({ preventScroll: true }) },
   full: () => { st.full = 1; draw(); document.querySelectorAll('.tier li a')[27]?.focus({ preventScroll: true }) },
-  game: b => { go('scores-' + +b.dataset.b.split('_')[1]); if (view !== 'scores' || !document.getElementById('g-' + b.dataset.b)) show(); const el = document.getElementById('g-' + b.dataset.b); el?.scrollIntoView({ block: 'center' }); if (!calm) el?.animate([{ background: 'var(--flash)' }, {}], 1600) },
+  game: b => go('game-' + b.dataset.b),
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) ACT[b.dataset.do](b); if (!e.target.closest('#search')) hush(); if (e.target.closest('#found a')) { $('#find').value = ''; hush() } });
 document.addEventListener('submit', e => { e.preventDefault(); leagues.submit[e.target.id]?.(e.target);
@@ -533,7 +534,7 @@ addEventListener('hashchange', show);
 function boot(d) {
   $('#brand').innerHTML = `<img src="img/logo.svg" alt="${BRAND.name}">`;
   $('#when').innerHTML = `<b>${NFL.wkName(NFL.week).replace(' round', '').replace('Conference championships', 'Conference')}</b><span>Scores to ${NFL.through.split(', ')[1].replace(' ', '\u00a0')}</span>`;
-  $('#foot').innerHTML = `<div class="w"><div><img class="mark" src="img/logo.svg" alt="${BRAND.name}"><p>NFL scores, standings and stats, explained one number at a time. A prototype, not connected with the NFL or its clubs.</p></div>
+  $('#foot').innerHTML = `<div class="w"><div><img class="mark" src="img/logo.svg" alt="${BRAND.name}"><p>Not affiliated with the NFL or its clubs.</p></div>
     <div><h2>NFL</h2><a href="#scores-all">Scores</a><a href="#standings">Standings</a><a href="#stats">Stats</a><a href="#teams">Teams</a></div><div><h2>Fantasy</h2>${FANTASY.map(([k, t]) => `<a href="#${k}">${t}</a>`).join('')}</div><div><h2>About</h2><a href="#about">How the score works</a><a href="https://github.com/nflverse/nflverse-data">nflverse data</a></div><p>${NFL.over ? `Scores run through ${NFL.through}. Standings and leaders cover the regular season.` : `Scores, standings and league leaders run through ${NFL.through}.`} Fantasy and the advanced stats use Weeks 1 to ${INFO.week - 1} of ${INFO.season}. ${SOURCE.replace(/^.*?\. /, '')}</p></div>`;
   if (d?.st) Object.assign(st, d.st);
   const saved = store.get('lineup-2026');
