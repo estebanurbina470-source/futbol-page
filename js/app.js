@@ -413,7 +413,7 @@ PAGES.fantasy = () => {
   const piece = ([q, i, h, t]) => `<article class="piece">${photo(q, 1)}<div><h3><a href="#player-${q.id}">${h}</a></h3><p>${t}</p><small>${q.name}, ${q.pos}, ${q.team} ${chip(q.stats[i].g, q.stats[i].text)}</small></div></article>`;
   return `<section class="asktop"><form id="askhome" class="w"><h1><label for="qh">Who should I start?</label></h1><div><input id="qh" autocomplete="off" maxlength="300" placeholder="Name a player or two"><button class="btn go">Ask</button></div></form></section>
     <section class="face">${arena(a, b)}
-      <div class="tale"><h2>${last(a)} or ${last(b)}?</h2><p>${own ? 'The hardest call in your lineup' : `The closest call of ${WEEK}`}. ${far < .05 ? `Both ${past ? 'projected' : 'project'} for ${a.proj.toFixed(1)} points.` : `${last(lean)} ${past ? 'had' : 'has'} the edge by ${far.toFixed(1)} projected points.`}</p>
+      <div class="tale"><h2>${last(a)} or ${last(b)}?</h2><p>${own ? 'The hardest call in your lineup' : `One of the closest calls of ${WEEK}`}. ${far < .05 ? `Both ${past ? 'projected' : 'project'} for ${a.proj.toFixed(1)} points.` : `${last(lean)} ${past ? 'had' : 'has'} the edge by ${far.toFixed(1)} projected points.`}</p>
         ${tale(a, b)}<button class="btn go" data-do="face" data-a="${a.id}" data-b="${b.id}">Break it down</button></div>
       <div class="by2">${credit(a)}${credit(b)}</div></section>
     <div class="w tops">${Object.keys(GROUP).sort((a, b) => 'QRWT'.indexOf(a[0]) - 'QRWT'.indexOf(b[0])).map(k => `<section><div class="bar"><h2>Top ${GROUP[k]}</h2><a class="more" href="#rankings-${k.toLowerCase()}">See all</a></div><div class="trio">${top(k).map(card).join('')}</div></section>`).join('')}</div>
