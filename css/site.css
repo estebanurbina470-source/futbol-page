@@ -324,3 +324,26 @@ body:has(.room) :is(#scores, #foot) { display: none } body:has(.room) #top { pos
 .stat > p:not(.cap) { margin-top: 12px } .stat > p:not(.cap) + .cap { margin-top: 6px }
 .scroll + .key { margin-top: 14px } .bar small { font-size: 14px; color: var(--dim) }
 .front aside h2 { font: italic 800 22px/1.15 Kanit, var(--head); letter-spacing: 0; text-transform: uppercase }
+/* ---------- Section pages: tables first. Photos stay on stories and on a player's own page. ---------- */
+.kinds { background: #0d1114; border-bottom: 1px solid var(--line) } .kinds .w { display: flex; gap: 4px 24px; overflow-x: auto; scrollbar-width: none }
+.kinds a { flex: none; padding: 13px 0 10px; font-weight: 600; color: var(--dim); border-bottom: 3px solid #0000 } .kinds a:hover { color: var(--ink); text-decoration: none } .kinds a[aria-current] { color: var(--ink); border-color: #f0f2f3 }
+.stats .t td { font-variant-numeric: tabular-nums } .who .club { width: 38px; height: 27px; font-size: 14px } .leads { width: 100%; margin-bottom: 30px } .leads th.l { padding-left: 0; white-space: normal } .leads small { display: block; font-weight: 400 } .leads td { padding-right: 0; font-weight: 600 }
+.quad4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 28px; margin: 10px 0 34px } .quad4 h3 { font-size: 17px; margin-bottom: 4px } .quad4 .t { width: 100% } .quad4 td.l { white-space: normal }
+.piece { grid-template-columns: 1fr } .tier li { grid-template-columns: 44px 46px minmax(170px, 1fr) minmax(0, 520px) 84px 58px; min-height: 68px } .rankings .rhead + .w { padding-block: 16px 48px }
+.man, .man + b + .man { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 16px } .man + b + .man { grid-template-columns: auto minmax(0, 1fr) } .lineups .h2h { margin-top: 20px }
+.mates a b { flex: none; width: 34px; order: -1; text-align: right }
+.hero > .w { grid-template-columns: 230px minmax(0, 1fr) minmax(320px, 390px) } .pic { height: 262px } .hero > .w > em { left: 170px; font-size: 270px } .name h1 { font-size: clamp(38px, 4.4vw, 60px) }
+.team1 > .w { grid-template-columns: auto minmax(0, 1fr) minmax(320px, 390px) } .crest1 { align-self: center; min-width: 120px; font: italic 800 74px/1 Kanit, var(--head); text-align: center } .crest1 .mk { width: 140px; height: 140px; object-fit: contain }
+@media (max-width: 1180px) { .quad4 { grid-template-columns: repeat(2, minmax(0, 1fr)) } .hero > .w { grid-template-columns: 190px minmax(0, 1fr) minmax(280px, 330px) } .pic { height: 220px } .team1 > .w { grid-template-columns: auto minmax(0, 1fr) minmax(280px, 330px) } .tier li { grid-template-columns: 36px 46px minmax(150px, 1fr) minmax(0, 400px) 66px 58px } }
+@media (max-width: 899px) {
+  .hero > .w, .team1 > .w { grid-template-columns: minmax(0, 1fr) auto } .hero > .w > em { display: none } .hero .call { grid-column: 1 / -1 }
+  .hero { background: linear-gradient(100deg, var(--glow), color-mix(in oklab, var(--glow), #07090b 58%)) }
+  .pic { grid-area: 1 / 2; width: 138px; height: 158px; align-self: end } .pic .photo { position: absolute; inset: auto 0 0; width: 100%; margin: 0 }
+  .name { grid-area: 1 / 1; align-self: center; padding: 18px 8px 18px 16px; background: none } .name h1 { font-size: clamp(28px, 8.4vw, 44px); overflow-wrap: break-word }
+  .crest1 { grid-area: 1 / 2; min-width: 0; padding-right: 18px; font-size: 44px } .crest1 .mk { width: 96px; height: 96px }
+  .tier li { grid-template-columns: 30px 38px minmax(0, 1fr) auto; min-height: 84px } .tier .club { width: 38px; height: 28px; font-size: 14px }
+  .man, .man + b + .man { grid-template-columns: minmax(0, 1fr); padding: 0 10px } .man + b + .man .pts { grid-column: 1 } .man > div { padding-top: 10px }
+}
+@media (max-width: 640px) { .quad4 { grid-template-columns: minmax(0, 1fr) } }
+.tier li > .club { align-self: center } @media (max-width: 899px) { .tier li > .club { grid-row: 1 / 3 } .matchups .big .g { min-width: 46px } .matchups .big td, .matchups .big th { padding-inline: 5px } }
+@media (max-width: 899px) { .stats .stick .who a { white-space: normal; line-height: 1.15 } .stats .t td, .stats .t th { padding-inline: 6px } }

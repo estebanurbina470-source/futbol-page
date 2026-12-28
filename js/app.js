@@ -95,7 +95,9 @@ const photo = (p, big) => { if (p.pos === 'HC') return `<span class="photo badge
   return `<span class="photo ${big ? 'big' : ''} ${PHOTOS[p.id].whole ? 'whole' : ''}" style="${team2(p)}" ${big ? `role="img" aria-label="${p.name}"` : 'aria-hidden="true"'}><svg viewBox="0 0 48 56" preserveAspectRatio="xMidYMin slice"><image href="img/players/${big ? Math.floor(n / 12) + 1 : 'small'}.webp" x="${-48 * (k % across)}" y="${-56 * Math.floor(k / across)}" width="${48 * across}" height="${56 * rows}" preserveAspectRatio="none"/></svg></span>` };
 // The score drawn as a route: from the player, along the field, to where he ends up.
 const route = p => `<div class="route g-${scoreG(p.score)}" role="img" aria-label="${BRAND.score} ${p.score} of 100. ${callOf(p.score)}. Under ${SIT} is sit, ${START} and up is start." style="--s:${p.score}"><b class="big">${p.score}</b><div class="lane"><i></i><svg viewBox="0 0 26 34"><path d="M0 29H6L17 10" fill="none" stroke="currentColor" stroke-width="6"/><path d="M23 0 25 18 9 10Z" fill="currentColor"/></svg><span style="left:20%">Sit</span><span style="left:50%">Toss-up</span><span style="left:80%">Start</span></div></div>`;
-const who = (p, sub = `${p.pos}, ${p.team}`) => `<span class="who">${photo(p)}<span>${link(p)}<small>${sub}</small></span></span>`;
+// Lists and tables carry the team mark. Photos are for stories and for a player's own page.
+const tag = p => `<span class="club" style="${team2(p)}" aria-hidden="true">${crestOf(p.team)}</span>`;
+const who = (p, sub = `${p.pos}, ${p.team}`) => `<span class="who">${tag(p)}<span>${link(p)}<small>${sub}</small></span></span>`;
 const chip = (g, text, title = '') => `<span class="g g${g}" ${title ? `title="${esc(title)}"` : ''}>${text}</span>`;
 const scoreChip = p => chip(scoreG(p.score), p.score, `${BRAND.score} ${p.score}: ${callOf(p.score)}`);
 const status = p => p.out || clockOf(gameOf(p)) + (p.injury ? `, ${p.injury.toLowerCase()}` : '');
@@ -312,8 +314,8 @@ PAGES.player = () => {
 
 // Tables sort by the clicked heading. Each column: key, label, value for sorting, cell, and optional class.
 const sorted = (rows, cols, [k, dir]) => { const c = cols.find(c => c[0] === k) || cols[2]; return [...rows].sort((a, b) => { const x = c[2](a), y = c[2](b); return dir * (typeof x === 'string' ? x.localeCompare(y) : x - y) }) };
-const grid = (name, rows, cols, attrs = () => '') => { const [k, dir] = st.sort[name];
-  return `<div class="scroll"><table class="t big" data-t="${name}"><thead><tr><th scope="col" class="no">#</th>${cols.map(c => `<th scope="col" class="${c[4] || ''}" ${k === c[0] ? `aria-sort="${dir < 0 ? 'descending' : 'ascending'}"` : ''}><button data-do="sort" data-t="${name}" data-k="${c[0]}">${c[1]}</button></th>`).join('')}</tr></thead><tbody>${sorted(rows, cols, st.sort[name]).map((r, i) => `<tr ${attrs(r)}><td class="no">${i + 1}</td>${cols.map(c => `<td class="${c[4] || ''}">${c[3](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` };
+const grid = (name, rows, cols, attrs = () => '', most = 1e4) => { const [k, dir] = st.sort[name] ??= ['c0', -1], cut = st.full ? rows.length : most;
+  return `<div class="scroll"><table class="t big" data-t="${name}"><thead><tr><th scope="col" class="no">#</th>${cols.map(c => `<th scope="col" class="${c[4] || ''}" ${k === c[0] ? `aria-sort="${dir < 0 ? 'descending' : 'ascending'}"` : ''}><button data-do="sort" data-t="${name}" data-k="${c[0]}">${c[1]}</button></th>`).join('')}</tr></thead><tbody>${sorted(rows, cols, st.sort[name]).slice(0, cut).map((r, i) => `<tr ${attrs(r)}><td class="no">${i + 1}</td>${cols.map(c => `<td class="${c[4] || ''}">${c[3](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${rows.length > cut ? `<button class="btn full" data-do="full">Show all ${rows.length}</button>` : ''}` };
 const SHORT = { snaps: 'Snaps', share: 'Share', eff: 'Eff.', red: 'Red zone', outlook: 'Team pts', form: 'Form' };
 // Tiers put the breaks where they leave the players inside each tier closest together on expected points.
 function tiers(v, k) {
@@ -324,21 +326,18 @@ function tiers(v, k) {
   return best[n - 1][1];
 }
 const when = p => status(p).replace(' ET', '');
-const pod = (p, i) => `<a class="pod" href="#player-${p.id}" style="${team2(p)}"><em aria-hidden="true">${i + 1}</em>${photo(p, 1)}<span class="who2"><b>${last(p)}</b>${p.pos}, ${p.team} ${versus(p)}<br>${when(p)}</span><span class="pts"><b>${p.proj.toFixed(1)}</b>projected</span></a>`;
-const rung = (p, i, act = '') => `<li class="${mine(p.id) && i != null ? 'mine' : ''}"><b class="n">${i == null ? p.pos : i + 1}</b>${photo(p)}<div class="id">${link(p)}<small>${p.pos}, ${p.team} ${versus(p)}${mine(p.id) && i != null ? ', your team' : ''}</small><small>${when(p)}</small></div>
+const rung = (p, i, act = '') => `<li class="${mine(p.id) && i != null ? 'mine' : ''}"><b class="n">${i == null ? p.pos : i + 1}</b>${tag(p)}<div class="id">${link(p)}<small>${p.pos}, ${p.team} ${versus(p)}${mine(p.id) && i != null ? ', your team' : ''}</small><small>${when(p)}</small></div>
   <div class="bits" role="img" aria-label="${p.stats.map(s => `${s.d.name} ${s.text}, ${WORD[s.g].toLowerCase()}`).join('; ')}">${p.stats.map(s => `<span class="b${s.g}"><i></i>${s.text.replace(' pts', '')}<small>${SHORT[s.d.id] || s.d.name}</small></span>`).join('')}</div><p class="pts"><b>${p.proj.toFixed(1)}</b><small>projected</small></p>${scoreChip(p)}${act}</li>`;
 function ladder(rows) {
   const l = [...rows].sort((a, b) => b.proj - a.proj), at = tiers(l.map(p => p.proj), clamp(Math.round(l.length / 7), 3, 9)), cut = st.full ? l.length : Math.min(l.length, 30);
-  return `${at.map((a, t) => { const z = at[t + 1] ?? l.length, from = Math.max(a, 3), to = Math.min(z, cut); return from >= to ? '' : `<section class="tier"><h2>Tier ${t + 1}<small>${l[z - 1].proj.toFixed(1)} to ${l[a].proj.toFixed(1)} projected points${a < 3 ? ', top three included' : ''}</small></h2><ol>${l.slice(from, to).map((p, i) => rung(p, from + i)).join('')}</ol></section>` }).join('')}${cut < l.length ? `<button class="btn full" data-do="full">Show all ${l.length} players</button>` : ''}`;
+  return `${at.map((a, t) => { const z = at[t + 1] ?? l.length, from = a, to = Math.min(z, cut); return from >= to ? '' : `<section class="tier"><h2>Tier ${t + 1}<small>${l[z - 1].proj.toFixed(1)} to ${l[a].proj.toFixed(1)} projected points</small></h2><ol>${l.slice(from, to).map((p, i) => rung(p, from + i)).join('')}</ol></section>` }).join('')}${cut < l.length ? `<button class="btn full" data-do="full">Show all ${l.length} players</button>` : ''}`;
 }
 PAGES.rankings = pos => {
   const flex = !GROUP[pos], rows = READY.filter(p => flex ? p.pos !== 'QB' : p.pos === pos);
   const cols = [['name', 'Player', p => p.name, p => who(p, `${p.pos}, ${p.team}${mine(p.id) ? ', your team' : ''}`), 'l stick'], ['opp', 'Opponent', p => foe(p), p => `${versus(p)}<small>${status(p).replace(' ET', '<span class="et"> ET</span>').replace(', ' + p.injury?.toLowerCase(), `<br>${p.injury}`)}</small>`, 'l'],
     ['proj', 'Proj<span class="et">ected</span>', p => p.proj, p => `<b class="fig">${p.proj.toFixed(1)}</b>`], ['score', 'Score', p => p.score, scoreChip],
     ...[0, 1, 2, 3, 4, 5].map(i => { const d = STATS[flex ? 'WR' : pos][i]; return ['s' + i, flex ? SHORT[d.id] : d.name, p => flex ? p.stats[i].pct : p.stats[i].v, p => chip(p.stats[i].g, p.stats[i].text, `${p.stats[i].d.name}: ${rankText(p.stats[i])}`)] })];
-  const top = [...rows].sort((a, b) => b.proj - a.proj).slice(0, 3);
   return `<div class="rhead"><div class="w"><h1>${WEEK} rankings</h1><div class="tabs" role="group" aria-label="Position">${['flex', 'QB', 'RB', 'WR', 'TE'].map(k => `<a href="#rankings-${k.toLowerCase()}" ${k === (flex ? 'flex' : pos) ? 'aria-current="true"' : ''}><span>${k === 'flex' ? 'Flex' : k}</span></a>`).join('')}</div></div></div>
-    <div class="podium">${top.map(pod).join('')}</div>
     <div class="w"><div class="views" role="group" aria-label="View">${[['', 'Tiers'], ['1', 'Six stats'], ['adv', 'Advanced']].map(([k, t]) => `<button data-do="view" data-b="${k}" aria-pressed="${(st.table || '') === k}">${t}</button>`).join('')}<p>${rows.length} players<span class="et">, PPR scoring</span></p></div>
     ${st.table === 'adv' ? `<p class="how">${UPTO.replace('Week ', 'Weeks 1 to ')}. Colors show rank at the position. Grey numbers aren’t ranked.</p>${grid('adv', rows, [cols[0], ['proj', 'Proj<span class="et">ected</span>', p => p.proj, p => `<b class="fig">${p.proj.toFixed(1)}</b>`], ...DEEP.columns(flex ? 'flex' : pos)], p => mine(p.id) ? 'class="mine"' : '')}${KEY}` : st.table ? grid('rankings', rows, cols, p => mine(p.id) ? 'class="mine"' : '') + KEY : ladder(rows)}<p class="note">Stats through ${UPTO}. Players ruled out are not listed. ${flex && st.table === '1' ? 'Eff. is yards per pass play for receivers and tight ends, success rate for backs. ' : ''}<a href="#about">How the score and projections work</a></p></div>`;
 };
@@ -348,33 +347,25 @@ const soft = p => easy(foe(p), p.pos), most = r => r === 1 ? 'the most' : `${nth
 // Players whose games are still to come, or everyone once a position has nobody left.
 const fresh = pos => { const all = READY.filter(p => p.pos === pos), open = all.filter(p => !locked(p)); return open.length ? open : all };
 const best = pos => fresh(pos).filter(p => p.rank < 40).sort((a, b) => soft(a).r - soft(b).r || b.proj - a.proj);
+const easyOnes = (k, n = 4) => { const l = best(k).filter(p => soft(p).r <= 16).slice(0, n); return l.length ? `<table class="t">${l.map(p => `<tr><td class="l">${who(p, `${versus(p)}, ${status(p)}`)}</td><td>${chip(grade(soft(p).pct), nth(soft(p).r), 'Rank among 32 defenses, easiest first')}</td></tr>`).join('')}</table>` : '<p class="how">None left this week.</p>' };
 PAGES.matchups = () => {
   const gameFor = t => Object.values(GAMES).find(g => g.away === t || g.home === t), all = ['QB', 'RB', 'WR', 'TE'];
   const cols = [['team', 'Defense', t => NFL.name(t), t => `<span class="def" style="${team2({ team: t })}"><b>${NFL.name(t)}</b><small>${OPP[t]}<span class="et">, ${clockOf(gameFor(t))}</span></small></span>`, 'l'],
     ...all.map(k => [k, k, t => ALLOWED[k][t], t => { const e = easy(t, k); return chip(grade(e.pct), e.v.toFixed(1), `${nth(e.r)} easiest of 32`) }])];
-  // The easiest matchup leads; among equals, a player we have a photo of.
-  const lead = k => { const l = best(k); return l.find(p => soft(p).r === soft(l[0]).r && (mug(p) || PHOTOS[p.id])) || l[0] };
-  const more = k => best(k).filter(p => p !== lead(k) && soft(p).r <= 16).slice(0, 3);
-  const tile = p => `<a class="pod" href="#player-${p.id}" style="${team2(p)}"><em aria-hidden="true">${p.pos}</em>${photo(p, 1)}<span class="who2"><b>${last(p)}</b>${p.pos}, ${p.team} ${versus(p)}<br>${when(p)}</span><span class="pts"><b>${nth(soft(p).r)}</b>easiest</span></a>`;
   return crumbs('Matchups', `Fantasy points allowed over each defense’s last six games.`) +
-    `<div class="podium four">${all.map(k => tile(lead(k))).join('')}</div>
-    <div class="w side"><div><h2>Points allowed per game</h2>${grid('matchups', Object.keys(ALLOWED.QB).filter(t => OPP[t]), cols)}<p class="key">${chip(1, 'Easiest')}${chip(3, 'Middle')}${chip(5, 'Hardest')}<span>for the offense</span></p><p class="note">In our tests, matchups said very little about how a player will do, so they don’t count in the score. Use them to break ties.</p></div>
-    <aside><h2>More good matchups</h2>${all.map(k => `<h3>${cap(GROUP[k])}</h3>${more(k).length ? `<table class="t">${more(k).map(p => `<tr><td class="l">${who(p, `${versus(p)}, ${status(p)}`)}</td><td>${chip(grade(soft(p).pct), nth(soft(p).r))}</td></tr>`).join('')}</table>` : '<p class="how">None left this week.</p>'}`).join('')}</aside></div>`;
+    `<div class="w allw"><h2>Best matchups</h2><div class="quad4">${all.map(k => `<section><h3>${cap(GROUP[k])}</h3>${easyOnes(k)}</section>`).join('')}</div>
+    <h2>Points allowed per game</h2>${grid('matchups', Object.keys(ALLOWED.QB).filter(t => OPP[t]), cols)}<p class="key">${chip(1, 'Easiest')}${chip(3, 'Middle')}${chip(5, 'Hardest')}<span>for the offense</span></p><p class="note">In our tests, matchups said very little about how a player will do, so they don’t count in the score. Use them to break ties.</p></div>`;
 };
-const livePts = p => p.actual == null ? '–' : p.actual.toFixed(1);
 const myTotal = () => sum(starters().map(i => madeOf(PLAYERS[i]))), foeTotal = () => sum(RIVALS.map(i => madeOf(PLAYERS[i])));
 const finish = ids => sum(ids.map(i => PLAYERS[i]).map(p => p.actual ?? (p.out ? 0 : p.proj)));
 const headToHead = () => { const a = +myTotal().toFixed(1), b = +foeTotal().toFixed(1);
   return `<div class="h2h"><div class="${a >= b ? 'lead' : ''}"><span>Your team</span><b>${a.toFixed(1)}</b></div><div class="${b > a ? 'lead' : ''}"><span>${RIVAL}</span><b>${b.toFixed(1)}</b></div><i style="width:${a + b ? 100 * a / (a + b) : 50}%"></i></div><p class="cap">Finished games only. Projected final: ${finish(starters()).toFixed(1)} to ${finish(RIVALS).toFixed(1)}.</p>` };
 PAGES.team = () => {
   const ours = starters().map(i => PLAYERS[i]), theirs = RIVALS.map(i => PLAYERS[i]), worth = p => p.actual ?? (p.out ? 0 : p.proj);
-  const star = l => l.filter(p => face(p) && !SKIP.includes(p.id)).sort((a, b) => worth(b) - worth(a))[0] || l[0];
-  const side = (name, l, now) => { const p = star(l); return `<div class="half" style="${team2(p)}">${photo(p, 1)}<span><b>${name}</b><strong>${now.toFixed(1)}</strong>${finish(l.map(p => p.id)).toFixed(1)} projected</span></div>` };
-  const cell = p => `<div class="man">${photo(p)}<div>${link(p)}<small>${p.team} ${versus(p)}<br>${when(p)}</small></div><p class="pts ${p.actual == null ? 'soon' : ''}"><b>${worth(p).toFixed(1)}</b><small>${p.actual == null ? 'projected' : 'points'}</small></p></div>`;
+  const cell = p => `<div class="man"><div>${link(p)}<small>${p.team} ${versus(p)}<br>${when(p)}</small></div><p class="pts ${p.actual == null ? 'soon' : ''}"><b>${worth(p).toFixed(1)}</b><small>${p.actual == null ? 'projected' : 'points'}</small></p></div>`;
   const bench = p => { const r = rivalFor(p); return rung(p, null, r ? `<button class="btn" data-do="swap" data-in="${p.id}" aria-label="Start ${p.name} over ${r.name}">Start over ${last(r)} <small>${signed(p.proj - r.proj, 1)}</small></button>` : `<small class="none">${locked(p) ? 'Locked' : 'No open spot'}</small>`) };
   return crumbs('My lineup', `${WEEK} vs. ${RIVAL}. Sample teams, real players and stats.`) +
-    `<div class="arena score">${side('Your team', ours, myTotal())}${side(RIVAL, theirs, foeTotal())}</div>
-    <div class="w lineups"><h2>Starters</h2>
+    `<div class="w lineups">${headToHead()}<h2>Starters</h2>
     <ol class="pairs">${SLOTS.map((s, i) => `<li>${cell(ours[i])}<b>${s.label}</b>${cell(theirs[i])}</li>`).join('')}</ol>
     <h2>Bench</h2><div class="tier bench"><ol>${MINE.filter(i => !slotOf(i)).map(i => bench(PLAYERS[i])).join('')}</ol></div>
     <p class="note">Players lock at kickoff. <a class="more" href="#scores-all">See all scores</a></p></div>`;
@@ -407,20 +398,20 @@ function opener() {
   return [...(close(pairs(all.filter(p => !locked(p)))) || close(pairs(all))), false]; // late in the week there may be no open pair left, so look back
 }
 PAGES.fantasy = () => {
-  const [a, b, own] = opener(), news = stories([a, b]), top = pos => READY.filter(q => q.pos === pos).sort((a, b) => a.rank - b.rank).slice(0, 3), todo = MINE.map(i => PLAYERS[i]).filter(q => !locked(q) && !q.out);
+  const [a, b, own] = opener(), news = stories([a, b]), top = pos => READY.filter(q => q.pos === pos).sort((a, b) => a.rank - b.rank).slice(0, 5), todo = MINE.map(i => PLAYERS[i]).filter(q => !locked(q) && !q.out);
   const lean = b.proj > a.proj ? b : a, far = Math.abs(a.proj - b.proj), past = locked(a) && locked(b);
-  const card = (q, i) => `<a class="card3" href="#player-${q.id}">${photo(q, 1)}<em>${i + 1}</em><span><b>${last(q)}</b>${q.proj.toFixed(1)} projected</span></a>`;
-  const piece = ([q, i, h, t]) => `<article class="piece">${photo(q, 1)}<div><h3><a href="#player-${q.id}">${h}</a></h3><p>${t}</p><small>${q.name}, ${q.pos}, ${q.team} ${chip(q.stats[i].g, q.stats[i].text)}</small></div></article>`;
+  const card = (q, i) => `<li><b>${i + 1}</b>${tag(q)}<span>${link(q)}<small>${versus(q)}, ${when(q)}</small></span><strong>${q.proj.toFixed(1)}</strong></li>`;
+  const piece = ([q, i, h, t]) => `<article class="piece"><div><h3><a href="#player-${q.id}">${h}</a></h3><p>${t}</p><small>${q.name}, ${q.pos}, ${q.team} ${chip(q.stats[i].g, q.stats[i].text)}</small></div></article>`;
   return `<section class="asktop"><form id="askhome" class="w"><h1><label for="qh">Who should I start?</label></h1><div><input id="qh" autocomplete="off" maxlength="300" placeholder="Name a player or two"><button class="btn go">Ask</button></div></form></section>
     <section class="face">${arena(a, b)}
       <div class="tale"><h2>${last(a)} or ${last(b)}?</h2><p>${own ? 'The hardest call in your lineup' : `One of the closest calls of ${WEEK}`}. ${far < .05 ? `Both ${past ? 'projected' : 'project'} for ${a.proj.toFixed(1)} points.` : `${last(lean)} ${past ? 'had' : 'has'} the edge by ${far.toFixed(1)} projected points.`}</p>
         ${tale(a, b)}<button class="btn go" data-do="face" data-a="${a.id}" data-b="${b.id}">Break it down</button></div>
       <div class="by2">${credit(a)}${credit(b)}</div></section>
-    <div class="w tops">${Object.keys(GROUP).sort((a, b) => 'QRWT'.indexOf(a[0]) - 'QRWT'.indexOf(b[0])).map(k => `<section><div class="bar"><h2>Top ${GROUP[k]}</h2><a class="more" href="#rankings-${k.toLowerCase()}">See all</a></div><div class="trio">${top(k).map(card).join('')}</div></section>`).join('')}</div>
+    <div class="w tops">${Object.keys(GROUP).sort((a, b) => 'QRWT'.indexOf(a[0]) - 'QRWT'.indexOf(b[0])).map(k => `<section><div class="bar"><h2>Top ${GROUP[k]}</h2><a class="more" href="#rankings-${k.toLowerCase()}">See all</a></div><ol class="ten">${top(k).map(card).join('')}</ol></section>`).join('')}</div>
     <div class="band"><div class="w front"><div class="pieces"><div class="bar"><h2>Trends</h2><small>Through ${UPTO}</small></div>${news.slice(0, 6).map(piece).join('')}</div>
     <aside>${todo.length ? `<h2>Still to play</h2><table class="t">${todo.map(q => `<tr><td class="l">${who(q, `${versus(q)}, ${status(q)}`)}</td><td>${q.proj.toFixed(1)}</td><td>${scoreChip(q)}</td></tr>`).join('')}</table>` : ''}
       <h2>My lineup</h2>${headToHead()}<a class="more" href="#team">Full lineup</a></aside></div></div>
-  <div class="w two"><div class="bar"><h2>Best matchups</h2><a class="more" href="#matchups">See all</a></div><div class="soft">${['QB', 'RB', 'WR', 'TE'].map(k => best(k)[0]).map(q => `<a href="#player-${q.id}">${photo(q, 1)}<span><b>${q.name}</b>${versus(q)}, ${status(q)}<small>${NFL.name(foe(q))} allow ${soft(q).v.toFixed(1)} a game to ${GROUP[q.pos]}, ${most(soft(q).r)}</small></span></a>`).join('')}</div></div>`;
+  <div class="w two"><div class="bar"><h2>Best matchups</h2><a class="more" href="#matchups">See all</a></div><div class="quad4">${['QB', 'RB', 'WR', 'TE'].map(k => `<section><h3>${cap(GROUP[k])}</h3>${easyOnes(k, 3)}</section>`).join('')}</div></div>`;
 };
 PAGES.report = id => NFL.game(id);
 PAGES.about = () => crumbs('How the score works', `The ${BRAND.score} is our own calculation, from 0 to 100.`) + `<div class="w prose"><p>${RULES.replace('\n\n', '</p><p>')}</p><h2>The six stats and what they can add or take away</h2><div class="scroll"><table class="t"><thead><tr><th class="l">Position</th><th class="l">Stats, with the most points each can move the score</th></tr></thead>${Object.keys(GROUP).map(k => `<tr><td class="l">${ONE[k]}</td><td class="l wrap">${STATS[k].map((d, i) => `${d.name} ${WEIGHTS[k][i]}`).join(', ')}</td></tr>`).join('')}</table></div>

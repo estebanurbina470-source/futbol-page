@@ -57,6 +57,9 @@ def problems(new, old):
     need(all(sum(g[0] == w for g in L['games']) <= n for w, n in ((19, 6), (20, 4), (21, 2), (22, 1))), 'too many games in a playoff round')
     need(len(L['power']) == 32 and all(abs(v) < 25 for v in L['power'].values()), 'a team strength is missing or makes no sense')
     need(len(L['leaders']) == 10 and all(len(r) == 10 for _, r in L['leaders']), 'a leader list is short')
+    need({k: len(r) >= 32 for k, r in L['tables'].items()} == dict.fromkeys(('passing', 'rushing', 'receiving', 'defense', 'kicking'), True), 'a stats table is short')
+    need(len(L['best']) == 32 and all(len(r) == 6 for r in L['best'].values()), 'a team has no leaders')
+    need(L['tables']['passing'][0][5] == L['leaders'][0][1][0][3] and L['tables']['rushing'][0][5] == L['leaders'][2][1][0][3], 'the stats tables and the leader lists disagree')
     drops = [t for (t, r), (_, q) in zip(L['leaders'], O['leaders']) if r[0][3] < q[0][3] * .97]
     need(not drops, f'the leader went down in {drops}')
     P, Q = new['PLAYERS'], old['PLAYERS']

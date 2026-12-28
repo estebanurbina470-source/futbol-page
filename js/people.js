@@ -67,7 +67,7 @@ const makePeople = kit => {
   }
 
   /* ---------- The full roster on a team page ---------- */
-  const mate = p => `<li><a href="#player-${p.id}">${photo(p)}<span>${esc(p.name)}<small>${SPOT[p.spot] || p.spot}${p.kind ? '' : state(p) ? `, ${state(p)}` : ''}</small></span>${p.num ? `<b aria-label="number ${p.num}">${p.num}</b>` : ''}</a></li>`;
+  const mate = p => `<li><a href="#player-${p.id}"><b ${p.num ? `aria-label="number ${p.num}"` : ''}>${p.num || ''}</b><span>${esc(p.name)}<small>${SPOT[p.spot] || p.spot}${p.kind ? '' : state(p) ? `, ${state(p)}` : ''}</small></span></a></li>`;
   const roster = t => { if (!ready) return '<p class="how">Loading the roster.</p>'; const all = squads[t], on = all.filter(p => !p.kind);
     const groups = [['Offense', on.filter(p => UNIT(p) === 0)], ['Defense', on.filter(p => UNIT(p) === 1)], ['Kickers, punters and snappers', on.filter(p => UNIT(p) === 2)], ['Injured and other reserve lists', all.filter(p => p.kind === 1)], ['Practice squad', all.filter(p => p.kind === 2)]].filter(g => g[1].length);
     return groups.map(([h, l], i) => `<details class="mates" ${i < 1 ? 'open' : ''}><summary>${h}<small>${l.length}</small></summary><ul>${l.map(mate).join('')}</ul></details>`).join('') };

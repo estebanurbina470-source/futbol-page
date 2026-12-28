@@ -174,6 +174,31 @@ for k, title in BOARDS.items():
     v = s.groupby('player_id')[k].sum().sort_values(ascending=False, kind='stable').head(10)
     leaders.append([title, [[who.name[i], who.pos[i], who.team[i], num(x), tag(who.name[i], who.pos[i]), num(shirt.get(i, 0))] for i, x in v.items()]])
 
+# The sortable tables on the stats page: raw counts, and the page works out the averages. Each holds the players who lead in any of its columns.
+tot = s.assign(gp=1, tackles=s.def_tackles_solo + s.def_tackle_assists, fg50=s['fg_made_50_59'] + s['fg_made_60_']).groupby('player_id')
+TABLES = dict(passing=(40, 'passing_yards completions attempts passing_tds passing_interceptions sacks_suffered passing_first_downs passing_20'),
+              rushing=(50, 'rushing_yards carries rushing_tds rushing_first_downs rushing_20 rushing_fumbles_lost'),
+              receiving=(50, 'receiving_yards receptions targets receiving_tds receiving_first_downs receiving_20 receiving_yards_after_catch'),
+              defense=(40, 'tackles def_sacks def_tackles_for_loss def_qb_hits def_interceptions def_pass_defended def_fumbles_forced'),
+              kicking=(40, 'fg_made fg_att fg50 pat_made pat_att fg_long'))
+tables = {}
+for name, (size, columns) in TABLES.items():
+    columns = columns.split(); v = tot[[c for c in columns if c != 'fg_long'] + ['gp']].sum()
+    if 'fg_long' in columns: v['fg_long'] = tot.fg_long.max().fillna(0)
+    v = v[v[columns].abs().sum(axis=1) > 0].sort_values(columns[0], ascending=False, kind='stable')
+    keep = set(v.index[:size])
+    if name != 'passing': keep |= {i for c in columns if c not in ('rushing_fumbles_lost', 'fg_long', 'pat_att') for i in v[v[c] > 0].nlargest(15, c).index}
+    tables[name] = [[who.name[i], who.pos[i], who.team[i], tag(who.name[i], who.pos[i]), int(r.gp), *[num(r[c]) for c in columns]] for i, r in v.iterrows() if i in keep]
+
+# Each team's own leaders. Only what a player did for that team counts, so someone who changed teams is not credited with all of it.
+own = s.assign(tackles=s.def_tackles_solo + s.def_tackle_assists).groupby(['team', 'player_id'])
+top = {t: [] for t in DIV}
+for columns in ('passing_yards passing_tds passing_interceptions', 'rushing_yards rushing_tds', 'receiving_yards receptions receiving_tds', 'tackles', 'def_sacks', 'def_interceptions'):
+    columns = columns.split(); v = own[columns].sum()
+    for t in DIV:
+        x = v.loc[t].sort_values(columns[0], ascending=False, kind='stable'); i = x.index[0]
+        top[t].append([who.name[i], tag(who.name[i], who.pos[i]), *[num(k) for k in x.iloc[0]]] if x.iloc[0, 0] > 0 else None)
+
 plural = lambda n, x: (('an ' if x[0] in 'aeiou' else 'a ') if n == 1 else f'{num(n)} ') + x + ('' if n == 1 else 'es' if x == 'pass' else 's')
 
 
@@ -243,7 +268,7 @@ utc = lambda x: datetime.fromisoformat(f'{x.gameday}T{x.gametime}').replace(tzin
 games = [[int(x.week), x.gameday, datetime.fromisoformat(f'{x.gameday}T{x.gametime}').strftime('%-I:%M %p'), utc(x), x.away_team, x.home_team]
          + ([int(x.away_score), int(x.home_score), int(x.overtime), round(float(x.spread_line), 1)] if pd.notna(x.home_score) else []) for x in g.itertuples()]
 heads, told = story.write(every, box, ended, g, {t: n for c in CLUBS.values() for t, n in c.items()}, folder, year)
-out = dict(week=WEEK, show=int(SHOW), season=year, through=datetime.fromisoformat(ended.gameday.max()).strftime('%a, %b %-d'), divs=divs, seeds=seeds, power=POWER, stars=stars, heads=heads, told=told, plays=plays, leaders=leaders, teams=teams, coaches=coaches.staff(folder, g, done, b), duels=coaches.duels(folder, g), lines=lines)
+out = dict(week=WEEK, show=int(SHOW), season=year, through=datetime.fromisoformat(ended.gameday.max()).strftime('%a, %b %-d'), divs=divs, seeds=seeds, power=POWER, stars=stars, heads=heads, told=told, plays=plays, leaders=leaders, tables=tables, best=top, teams=teams, coaches=coaches.staff(folder, g, done, b), duels=coaches.duels(folder, g), lines=lines)
 js = f'/* Made by tools/league.py. The {year} season through {out["through"]}. Data: nflverse (CC BY 4.0). Standings and seeds are our own count, with the NFL tiebreakers. */\nconst LEAGUE = {{\n'
 js += ''.join(f'  {json.dumps(k)}: {json.dumps(v)},\n' for k, v in out.items() if k != 'lines') + '  "lines": {\n' + ',\n'.join(f'    {json.dumps(k)}: {json.dumps(v)}' for k, v in lines.items()) + '\n  },\n' + '  "games": [\n' + ',\n'.join('    ' + json.dumps(x) for x in games) + '\n  ]\n};\n'
 open('js/league.js', 'w').write(js)
