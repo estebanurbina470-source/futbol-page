@@ -87,7 +87,7 @@ const bust = (p, big) => `<span class="photo bust ${big ? 'big' : ''}" style="${
 const face = p => mug(p) || PHOTOS[p.id] && !PHOTOS[p.id].soft && !PHOTOS[p.id].helmet;
 const SPOT = Object.fromEntries(Object.keys(PHOTOS).map((id, i) => [id, i]));
 const photo = (p, big) => { const own = mug(p);
-  if (own) return `<span class="photo mug ${big ? 'big' : ''}" style="${team2(p)}" ${big ? `role="img" aria-label="${p.name}"` : 'aria-hidden="true"'}><img src="${own}" alt="" ${big ? '' : 'loading="lazy"'}></span>`;
+  if (own) return `<span class="photo mug ${big ? 'big' : ''}" style="${team2(p)}" ${big ? `role="img" aria-label="${p.name}"` : 'aria-hidden="true"'}>${OFFICIAL.shot(own, big)}</span>`;
   const n = SPOT[p.id]; if (n == null) return bust(p, big);
   // Sheets are cut with an SVG window 48 by 56 units, so one download serves many players.
   const per = big ? 12 : 12 * Math.ceil(Object.keys(SPOT).length / 12), across = big ? 4 : 12, k = n % per, rows = big ? Math.ceil(Math.min(12, Object.keys(SPOT).length - n + k) / 4) : per / 12;
