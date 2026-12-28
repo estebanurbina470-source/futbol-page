@@ -1,4 +1,4 @@
-/* Made by tools/league.py. The 2026 season through Sun, Dec 27. Data: nflverse (CC BY 4.0). Standings and seeds are our own count, using the NFL tiebreakers. */
+/* Made by tools/league.py. The 2026 season through Sun, Dec 27. Data: nflverse (CC BY 4.0). Standings and seeds are our own count, with the NFL tiebreakers. */
 const LEAGUE = {
   "week": 16,
   "show": 16,
