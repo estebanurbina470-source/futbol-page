@@ -63,6 +63,11 @@ const clockOf = g => g.final ? `${g.final}, ${g.day}` : waiting(g) ? 'Score not 
 const rankText = s => `${nth(s.rank)} of ${s.n}`;
 const madeOf = p => p.actual ?? 0;
 
+// A player can fall out of the ranked group when the numbers are refreshed. Then the best free player at his position steps in.
+{ const taken = new Set([...MINE, ...RIVALS]), sub = (i, pos = SLOTS.find(s => LINEUP[s.id] === i)?.pos || 'WR') => { if (PLAYERS[i]) return i; const q = READY.filter(p => p.pos === pos && !taken.has(p.id)).sort((a, b) => b.proj - a.proj)[0]; taken.add(q.id); return q.id };
+  for (const k in LINEUP) { const q = sub(LINEUP[k]), i = MINE.indexOf(LINEUP[k]); LINEUP[k] = q; MINE[i] = q }
+  MINE.forEach((i, n) => MINE[n] = sub(i)); RIVALS.forEach((i, n) => RIVALS[n] = sub(i, SLOTS[n].pos)); }
+
 const st = { logs: {}, step: {}, lineup: { ...LINEUP }, sort: { rankings: ['proj', -1], matchups: ['WR', -1], adv: ['epa', -1], clubs: ['t0', -1] }, versus: {} };
 const slotOf = id => SLOTS.find(s => st.lineup[s.id] === id), mine = id => MINE.includes(id);
 const starters = () => SLOTS.map(s => st.lineup[s.id]);
@@ -71,12 +76,13 @@ const rivalFor = p => !mine(p.id) || locked(p) ? null : MINE.map(i => PLAYERS[i]
 
 /* ---------- Shared parts ---------- */
 const link = (p, text = p.name) => `<a href="#player-${p.id}">${text}</a>`;
-// A licensed photo where we have one. Everyone else gets the same portrait shape, in team colours with his number.
+// A licensed photo where we have one. Everyone else gets the back of a plain jersey, in team colours with his name and number.
 // Near-black clubs light the stage with their second colour instead.
 const dull = h => Math.max(...[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))) < 60;
 const team2 = p => { const [, c, t] = TEAMS[p.team]; return `--c:${c};--t:${t};--glow:${dull(c) ? `color-mix(in oklab, ${t}, #0d1013 42%)` : c}` };
 const credit = p => { const f = PHOTOS[p.id]; return f ? `<p class="by"><a href="${f.page}">Photo: ${f.by}, ${f.license}${f.whole ? '' : ', background removed'}</a></p>` : '' };
-const bust = (p, big) => `<span class="photo bust ${big ? 'big' : ''}" style="${team2(p)}" aria-hidden="true"><svg viewBox="0 0 120 140" preserveAspectRatio="xMidYMax slice"><path d="M43 74h34v26H43z" fill="#8d959d"/><path d="M60 18c16 0 25 11 25 28 0 19-11 36-25 36S35 65 35 46c0-17 9-28 25-28z" fill="#a9b0b7"/><path d="M4 140c0-29 10-41 38-48 4 9 11 13 18 13s14-4 18-13c28 7 38 19 38 48z" fill="var(--c)"/><path d="M42 92c4 9 11 13 18 13s14-4 18-13l5 1.500c-4 11-13 17-23 17s-19-6-23-17z" fill="var(--t)"/>${big && p.num ? `<text x="59" y="138">${p.num}</text>` : ''}</svg></span>`;
+const long = n => n.length > 9 ? 'textLength="62" lengthAdjust="spacingAndGlyphs"' : '';
+const bust = (p, big) => `<span class="photo bust ${big ? 'big' : ''}" style="${team2(p)}" aria-hidden="true"><svg viewBox="0 0 120 140" preserveAspectRatio="xMidYMin slice"><path class="cloth" d="M42 20c9 7 27 7 36 0l22 9c11 5 16 19 18 45l-20 6v60H22V80L2 74c2-26 7-40 18-45z"/><path class="trim" d="M42 20c9 7 27 7 36 0M3.500 66l19 6M116.500 66l-19 6"/>${big ? `<text class="jname" x="60" y="50" ${long(last(p))}>${last(p)}</text>` : ''}<text class="jno" x="59" y="${big ? 108 : 104}">${p.num || p.team}</text></svg></span>`;
 // Fit to show very large: a sharp photo with the face open.
 const face = p => PHOTOS[p.id] && !PHOTOS[p.id].soft && !PHOTOS[p.id].helmet;
 const SPOT = Object.fromEntries(Object.keys(PHOTOS).map((id, i) => [id, i]));
@@ -337,7 +343,7 @@ PAGES.matchups = () => {
   const tile = p => `<a class="pod" href="#player-${p.id}" style="${team2(p)}"><em aria-hidden="true">${p.pos}</em>${photo(p, 1)}<span class="who2"><b>${last(p)}</b>${p.pos}, ${p.team} ${versus(p)}<br>${when(p)}</span><span class="pts"><b>${nth(soft(p).r)}</b>easiest</span></a>`;
   return crumbs('Matchups', 'The best matchup left at each position, by how easy the defense has been over its last six games.') +
     `<div class="podium four">${all.map(k => tile(lead(k))).join('')}</div>
-    <div class="w side"><div><h2>Every defense</h2><p class="how">Fantasy points allowed per game to each position. Tap a position to sort.</p>${grid('matchups', Object.keys(ALLOWED.QB), cols)}<p class="key">${chip(1, 'Easiest')}${chip(3, 'Middle')}${chip(5, 'Hardest')}<span>for the offense</span></p><p class="note">Our tests found that these numbers say very little about how a player will do, so they are not part of the score. Use them to break ties. ${SOURCE}</p></div>
+    <div class="w side"><div><h2>Every defense</h2><p class="how">Fantasy points allowed per game to each position. Tap a position to sort.</p>${grid('matchups', Object.keys(ALLOWED.QB).filter(t => OPP[t]), cols)}<p class="key">${chip(1, 'Easiest')}${chip(3, 'Middle')}${chip(5, 'Hardest')}<span>for the offense</span></p><p class="note">Our tests found that these numbers say very little about how a player will do, so they are not part of the score. Use them to break ties. ${SOURCE}</p></div>
     <aside><h2>More good matchups</h2>${all.map(k => `<h3>${GROUP[k]}</h3>${more(k).length ? `<table class="t">${more(k).map(p => `<tr><td class="l">${who(p, `${versus(p)}, ${status(p)}`)}</td><td>${chip(grade(soft(p).pct), nth(soft(p).r))}</td></tr>`).join('')}</table>` : '<p class="how">No other easy ones left this week.</p>'}`).join('')}</aside></div>`;
 };
 const livePts = p => p.actual == null ? '–' : p.actual.toFixed(1);
@@ -351,7 +357,7 @@ PAGES.team = () => {
   const side = (name, l, now) => { const p = star(l); return `<div class="half" style="${team2(p)}">${photo(p, 1)}<span><b>${name}</b><strong>${now.toFixed(1)}</strong>${finish(l.map(p => p.id)).toFixed(1)} expected at the end</span></div>` };
   const cell = p => `<div class="man">${photo(p)}<div>${link(p)}<small>${p.team} ${versus(p)}<br>${when(p)}</small></div><p class="pts ${p.actual == null ? 'soon' : ''}"><b>${worth(p).toFixed(1)}</b><small>${p.actual == null ? 'expected' : 'points'}</small></p></div>`;
   const bench = p => { const r = rivalFor(p); return rung(p, null, r ? `<button class="btn" data-do="swap" data-in="${p.id}" aria-label="Start ${p.name} over ${r.name}">Start over ${last(r)} <small>${signed(p.proj - r.proj, 1)}</small></button>` : `<small class="none">${locked(p) ? 'Locked' : 'No open spot'}</small>`) };
-  return crumbs('My team', `${WEEK} against ${RIVAL}. Both teams are made up; the players and stats are real.`) +
+  return crumbs('My lineup', `${WEEK} against ${RIVAL}. Both teams are made up; the players and stats are real.`) +
     `<div class="arena score">${side('Your team', ours, myTotal())}${side(RIVAL, theirs, foeTotal())}</div>
     <div class="w lineups"><h2>Starters</h2><p class="how">Your players on the left, ${RIVAL} on the right. Big numbers in white are final; grey ones are expected.</p>
     <ol class="pairs">${SLOTS.map((s, i) => `<li>${cell(ours[i])}<b>${s.label}</b>${cell(theirs[i])}</li>`).join('')}</ol>
@@ -398,7 +404,7 @@ PAGES.fantasy = () => {
     <div class="w tops">${Object.keys(GROUP).sort((a, b) => 'QRWT'.indexOf(a[0]) - 'QRWT'.indexOf(b[0])).map(k => `<section><div class="bar"><h2>Top ${GROUP[k]}</h2><a class="more" href="#rankings-${k.toLowerCase()}">See all</a></div><div class="trio">${top(k).map(card).join('')}</div></section>`).join('')}</div>
     <div class="band"><div class="w front"><div class="pieces"><div class="bar"><h2>${WEEK} in the numbers</h2></div>${news.slice(0, 6).map(piece).join('')}</div>
     <aside>${todo.length ? `<h2>Your open decisions</h2><table class="t">${todo.map(q => `<tr><td class="l">${who(q, `${versus(q)}, ${status(q)}`)}</td><td>${q.proj.toFixed(1)}</td><td>${scoreChip(q)}</td></tr>`).join('')}</table>` : ''}
-      <h2>This week</h2>${headToHead()}<a class="more" href="#team">Go to my team</a></aside></div></div>
+      <h2>This week</h2>${headToHead()}<a class="more" href="#team">Go to my lineup</a></aside></div></div>
   <div class="w two"><div class="bar"><h2>Good matchups this week</h2><a class="more" href="#matchups">See all</a></div><div class="soft">${['QB', 'RB', 'WR', 'TE'].map(k => best(k)[0]).map(q => `<a href="#player-${q.id}">${photo(q, 1)}<span><b>${q.name}</b>${versus(q)}, ${status(q)}<small>${TEAMS[foe(q)][0]} allows ${soft(q).v.toFixed(1)} a game to ${GROUP[q.pos]}, ${nth(soft(q).r)} easiest of 32</small></span></a>`).join('')}</div></div>`;
 };
 PAGES.about = () => crumbs('How the score works', `The ${BRAND.score} is our own calculation, from 0 to 100.`) + `<div class="w prose"><p>${RULES.replace('\n\n', '</p><p>')}</p><h2>The six stats and what they can add or take away</h2><div class="scroll"><table class="t"><thead><tr><th class="l">Position</th><th class="l">Stats, with the most points each can move the score</th></tr></thead>${Object.keys(GROUP).map(k => `<tr><td class="l">${ONE[k]}</td><td class="l wrap">${STATS[k].map((d, i) => `${d.name} ${WEIGHTS[k][i]}`).join(', ')}</td></tr>`).join('')}</table></div>
@@ -424,10 +430,10 @@ let view = 'home', arg = '', mode = 'season'; // mode: which tab of a player pag
 // Late in a season, new leagues are for the next one.
 const leagues = makeLeagues({ $, esc, photo, team2, nth, chip, last, calm, GROUP, PLAYERS, SEASON: `Weeks 1 to ${INFO.week - 1} of ${INFO.season}`, store, crumbs, go: h => go(h), draw: () => { if (view === 'leagues') draw() }, show: () => show(), season: INFO.season + (INFO.week > 12 ? 1 : 0) });
 PAGES.leagues = leagues.view;
-const NFL = makeNFL({ $, esc, photo, team2, face, chip, grade, nth, cap, signed, crumbs, grid, st, PLAYERS, SKIP, waiting, credit, last, GROUP, ONE, season, LOG });
+const NFL = makeNFL({ $, esc, photo, team2, face, chip, grade, nth, cap, signed, crumbs, grid, st, PLAYERS, SKIP, waiting, credit, last, GROUP, ONE, season, LOG, store });
 Object.assign(PAGES, { home: NFL.home, scores: NFL.scores, standings: NFL.standings, stats: NFL.stats, teams: NFL.teams, oneteam: NFL.club });
 // The Fantasy pages share one menu entry and carry their own row of links.
-const FANTASY = [['fantasy', 'Start or sit'], ['rankings', 'Rankings'], ['matchups', 'Matchups'], ['team', 'My team'], ['leagues', 'Leagues']];
+const FANTASY = [['fantasy', 'Start or sit'], ['rankings', 'Rankings'], ['matchups', 'Matchups'], ['team', 'My lineup'], ['leagues', 'Leagues']];
 const fantasyPlayer = () => view === 'player' && mode === 'fantasy', isFantasy = () => FANTASY.some(([k]) => k === view) || fantasyPlayer();
 const fanbar = () => isFantasy() ? `<div class="sub" role="group" aria-label="Fantasy pages"><div class="w"><b>Fantasy</b>${FANTASY.map(([k, t]) => `<a href="#${k}" ${k === view ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div></div>` : '';
 function draw() {
@@ -471,6 +477,9 @@ const ACT = { ...leagues.act,
   face: b => { const { a, b: other } = b.dataset; st.versus[a] = other; go(`player-${a}/fantasy`); if (!fantasyPlayer() || pid !== a) show(); add({ t: 'cmp', b: other }) },
   actual: () => { const p = player(); add({ t: 'say', text: `${p.name} scored ${p.actual.toFixed(1)} points in ${WEEK}. We expected ${p.proj.toFixed(1)} and the call was ${callOf(p.score)}.` }) },
   step: b => { const i = +b.dataset.i, e = [...document.querySelectorAll(`[data-card="${i}"]`)].at(-1); if (e) { const l = logOf(pid), k = l.findLastIndex(m => m.t === 'stat' && m.i === i); l.push(...l.splice(k, 1)); $('#log').append(e); reveal(e); sync() } else if (i === seen(pid)) next(); else { add({ t: 'stat', i }); sync() } },
+  // The favorite team is kept on this device only.
+  fav: b => { NFL.pick(b.dataset.b); if (b.dataset.b && view === 'home') scrollTo({ top: 0 }); draw(); $('[data-do=fav]')?.focus({ preventScroll: true }) },
+  change: () => { NFL.change(); draw(); $('.pick button')?.focus({ preventScroll: true }) },
   sort: b => { const { t, k } = b.dataset, s = st.sort[t], x = $('.scroll').scrollLeft; st.sort[t] = [k, s[0] === k ? -s[1] : ['name', 'opp', 'team', 'faces'].includes(k) ? 1 : -1]; draw(); $('.scroll').scrollLeft = x; $(`[data-t="${t}"][data-k="${k}"]`).focus({ preventScroll: true }) },
   view: b => { st.table = b.dataset.b; draw(); $(`[data-do=view][aria-pressed=true]`).focus({ preventScroll: true }) },
   full: () => { st.full = 1; draw(); document.querySelectorAll('.tier li a')[27]?.focus({ preventScroll: true }) },

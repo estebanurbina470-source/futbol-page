@@ -1,6 +1,6 @@
 /* The league side of the site: front page, scores, standings, stats and teams. Data comes from league.js. */
 const makeNFL = kit => {
-  const { $, esc, photo, team2, face, chip, grade, nth, cap, signed, crumbs, grid, st, PLAYERS, SKIP, waiting, credit, last, GROUP, ONE, season, LOG } = kit;
+  const { $, esc, photo, team2, face, chip, grade, nth, cap, signed, crumbs, grid, st, PLAYERS, SKIP, waiting, credit, last, GROUP, ONE, season, LOG, store } = kit;
   const L = LEAGUE, T = L.teams, ABBR = Object.keys(T), CONFS = { AFC: 'AFC', NFC: 'NFC' };
   const LONG = { Sun: 'Sunday', Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday' };
   const full = t => `${TEAMS[t][0]} ${T[t].name}`, rec = v => v.slice(0, v[2] ? 3 : 2).join('-'), pct = ([w, l, d]) => (w + d / 2) / (w + l + d || 1);
@@ -9,11 +9,12 @@ const makeNFL = kit => {
     return { id: `${L.season}_${String(week).padStart(2, '0')}_${away}_${home}`, week, kick, away, home, day: f({ weekday: 'short' }), date: f({ weekday: 'long', month: 'long', day: 'numeric' }), short: f({ month: 'short', day: 'numeric' }), time, ot, spread, ...(a == null ? {} : { score: [a, h], final: ot ? 'Final in overtime' : 'Final' }) } });
   const badge = (t, big = '') => `<span class="club ${big}" style="${team2({ team: t })}" aria-hidden="true">${t}</span>`;
   const teamLink = (t, sub = '') => `<a class="tl" href="#team-${t.toLowerCase()}">${badge(t)}<span><b>${T[t].name}</b>${sub ? `<small>${sub}</small>` : ''}</span></a>`;
+  const shirt = (name, team, num) => ({ id: '', name, team, num }); // enough of a player to draw his jersey
   const nb = v => `<span class="nb">${v}</span>`;
   // How far a team is behind the last playoff spot.
   const back = t => { const a = T[L.seeds[conf(t)][6]].rec, b = T[t].rec, n = (a[0] - b[0] + b[1] - a[1]) / 2; return n <= 0 ? 'Behind on tiebreakers' : `${n % 1 ? (n > 1 ? Math.floor(n) : '') + '½' : n} game${n > 1 ? 's' : ''} back` };
   // The face of a team: its quarterback if there is any photo of him, or else the best open-faced photo.
-  const star = t => { const l = Object.values(PLAYERS).filter(p => p.team === t && !SKIP.includes(p.id)), q = p => (face(p) ? 0 : PHOTOS[p.id] ? 1 : 4) + (p.pos === 'QB' ? 0 : 1.5); return l.sort((a, b) => q(a) - q(b) || !!a.out - !!b.out || b.proj - a.proj)[0] };
+  const star = t => { const l = Object.values(PLAYERS).filter(p => p.team === t && !SKIP.includes(p.id)), q = p => (face(p) ? 0 : PHOTOS[p.id] ? 1 : 4) + (p.pos === 'QB' ? 0 : 1.5); return l.sort((a, b) => q(a) - q(b) || !!a.out - !!b.out || b.proj - a.proj)[0] || shirt(T[t].name, t) }; // on a bye, nobody has a page
 
   /* ---------- Team stats, each ranked among the 32 clubs ---------- */
   const TS = [
@@ -62,16 +63,16 @@ const makeNFL = kit => {
     else out.push(`The ${T[w].name} are now ${nb(rec(T[w].rec) + '.')}`);
     return out.join(' ');
   }
-  const news = g => { const { w, l, lo, m, under } = about(g); return pct(T[w].rec) + pct(T[l].rec) + (lo === 0 ? .7 : 0) + (under >= 6 ? .5 : 0) + (m <= 4 ? .25 : 0) + (g.ot ? .3 : 0) };
+  const news = g => { const { w, l, lo, m, under } = about(g); return (mine() && [w, l].includes(mine()) ? 9 : 0) + pct(T[w].rec) + pct(T[l].rec) + (lo === 0 ? .7 : 0) + (under >= 6 ? .5 : 0) + (m <= 4 ? .25 : 0) + (g.ot ? .3 : 0) };
   const piece = g => { const { w } = about(g), s = L.stars[g.id]?.[0], p = s && PLAYERS[s[3]];
-    return `<article class="piece">${p && PHOTOS[p.id] ? photo(p, 1) : badge(w, 'tall')}<div><h3><a href="#scores-${g.week}" data-do="game" data-b="${g.id}">${headline(g)}</a></h3><p>${recap(g)}</p><small>${g.day}, ${g.short}</small></div></article>` };
+    return `<article class="piece">${p ? photo(p, 1) : s ? photo(shirt(s[0], w, s[5]), 1) : badge(w, 'tall')}<div><h3><a href="#scores-${g.week}" data-do="game" data-b="${g.id}">${headline(g)}</a></h3><p>${recap(g)}</p><small>${g.day}, ${g.short}</small></div></article>` };
 
   /* ---------- Front page ---------- */
   // The next kickoff leads. When several games start together, the one between the better teams does.
-  function bigGame() {
-    const next = ALLG.filter(g => !g.final && !waiting(g)).sort((a, b) => a.kick < b.kick ? -1 : 1), worth = g => pct(T[g.away].rec) + pct(T[g.home].rec);
+  function bigGame(t) {
+    const all = t ? ALLG.filter(g => g.away === t || g.home === t) : ALLG, next = all.filter(g => !g.final && !waiting(g)).sort((a, b) => a.kick < b.kick ? -1 : 1), worth = g => pct(T[g.away].rec) + pct(T[g.home].rec);
     if (next.length) return next.filter(g => Date.parse(g.kick) - Date.parse(next[0].kick) < 36e5).sort((a, b) => worth(b) - worth(a))[0];
-    return ALLG.filter(g => g.final).at(-1);
+    return all.filter(g => g.final).at(-1);
   }
   const spot = t => { const n = seed(t); return place(t) === 1 ? `${T[t].div} leader` : n < 8 ? `${conf(t)} wild card` : `${nth(n)} in the ${conf(t)}` };
   const stakes = (a, b) => { const x = seed(a) < 8, y = seed(b) < 8, i = x ? a : b, o = x ? b : a;
@@ -81,20 +82,41 @@ const makeNFL = kit => {
     return `<div class="versus"><b class="${l ? 'win' : ''}">${x.text}</b><span>${x.name}<u>${bar(l, x.pct)}${bar(r, y.pct)}</u></span><b class="${r ? 'win' : ''}">${y.text}</b></div>` };
   const seedRow = (t, i) => `<li class="${i === 7 ? 'cut' : ''} ${i > 6 ? 'off' : ''}"><b>${i + 1}</b>${teamLink(t, i > 6 ? back(t) : i < 4 ? `${T[t].div.slice(4)} leader` : 'Wild card')}<span>${rec(T[t].rec)}</span></li>`;
   const picture = n => `<div class="seeds">${Object.keys(CONFS).map(c => `<section><h3>${c}</h3><ol>${L.seeds[c].slice(0, n).map(seedRow).join('')}</ol></section>`).join('')}</div>`;
-  const lead = ([title, rows]) => { const [name, pos, t, v, id] = rows[0], p = PLAYERS[id], next = rows[1];
-    return `<a class="ldr" href="${p ? '#player-' + id : '#stats'}" style="${team2({ team: t })}">${p && PHOTOS[id] ? photo(p, 1) : badge(t, 'tall')}<span><small>${title}</small><strong>${v.toLocaleString('en-US')}</strong><b>${name}</b><small>${pos}, ${T[t].name}</small><small>Next: ${next[0]}, ${next[3].toLocaleString('en-US')}</small></span></a>` };
+  const lead = ([title, rows]) => { const [name, pos, t, v, id, no] = rows[0], p = PLAYERS[id], next = rows[1];
+    return `<a class="ldr" href="${p ? '#player-' + id : '#stats'}" style="${team2({ team: t })}">${photo(p || shirt(name, t, no), 1)}<span><small>${title}</small><strong>${v.toLocaleString('en-US')}</strong><b>${name}</b><small>${pos}, ${T[t].name}</small><small>Next: ${next[0]}, ${next[3].toLocaleString('en-US')}</small></span></a>` };
   const swing = ([t, o, text, clock, up, , before]) => `<li>${badge(t)}<div><h3>${text}</h3><p>${T[t].name} against the ${T[o].name}, ${clock}</p><div class="chance" role="img" aria-label="Chance of winning went from ${before} to ${before + up} percent"><i style="left:${before}%;width:${up}%"></i></div><small>Their chance of winning went from ${before}% to ${before + up}%</small></div></li>`;
   const board = k => L.leaders.find(l => l[0] === k);
   const askbox = () => `<section class="askband"><form id="askhome" class="w"><div><h2><label for="qh">Ask the analyst</label></h2><p>Name a player or a team and get the numbers one at a time, or ask anything about the season.</p></div><div class="box"><input id="qh" autocomplete="off" maxlength="300" placeholder="Try Chiefs or Josh Allen"><button class="btn go">Ask</button></div></form><div class="w"><div id="tlog" role="log">${(logs[''] || []).map(bubble).join('')}</div></div></section>`;
+  /* ---------- Your team: picked once, kept on this device ---------- */
+  let chosen = store.get('favorite-team'), open = false;
+  const mine = () => T[chosen] ? chosen : null, pick = t => { chosen = t || null; open = false; store.set('favorite-team', chosen) }, change = () => { open = true };
+  const pickRow = () => `<div class="row32">${[...ABBR].sort((a, b) => T[a].name < T[b].name ? -1 : 1).map(t => `<button data-do="fav" data-b="${t}" ${t === mine() ? 'aria-pressed="true"' : ''} style="${team2({ team: t })}"><b aria-hidden="true">${t}</b>${T[t].name}</button>`).join('')}</div>`;
+  const picker = () => `<section class="pick"><div class="w"><h2>Who’s your team?</h2><p>Pick once and this page opens with your team.</p>${mine() ? '<button class="btn" data-do="fav" data-b="">No team</button>' : ''}</div>${pickRow()}</section>`;
+  const games = (a, b) => (a[0] - b[0] + b[1] - a[1]) / 2, half = n => `${n % 1 ? (n > 1 ? Math.floor(n) : '') + '½' : n} game${n > 1 ? 's' : ''}`;
+  // Where a team stands in its division and against the playoff line, in one or two sentences.
+  function race(t) {
+    const r = T[t].rec, d = L.divs[T[t].div], first = d[0] === t, n = games(T[first ? d[1] : d[0]].rec, r) * (first ? -1 : 1), inn = seed(t) < 8, line = L.seeds[conf(t)][inn ? 7 : 6], m = games(inn ? r : T[line].rec, inn ? T[line].rec : r), left = ALLG.filter(g => !g.score && (g.away === t || g.home === t)).length;
+    return `They ${first ? n > 0 ? `lead the ${T[t].div} by ${half(n)}` : `lead the ${T[t].div} on tiebreakers` : n > 0 ? `are ${half(n)} behind the ${T[d[0]].name} in the ${T[t].div}` : `trail the ${T[d[0]].name} on tiebreakers in the ${T[t].div}`}. ${inn ? `The first team out, the ${T[line].name}, ${m > 0 ? `is ${half(m)} back` : 'has the same record'}` : `The last playoff spot is ${m > 0 ? `${half(m)} away, held by the ${T[line].name}` : `held by the ${T[line].name} on tiebreakers`}`}. ${left ? `${left} game${left > 1 ? 's' : ''} left.` : 'The regular season is over.'}`;
+  }
+  function ownTeam(t) {
+    if (open) return picker();
+    const all = TS.map((_, i) => teamStat(t, i)).sort((a, b) => a.r - b.r), keys = [...all.slice(0, 3), all.at(-1)], g = ALLG.filter(g => g.away === t || g.home === t), was = g.filter(x => x.final).at(-1), soon = g.filter(x => !x.final && !waiting(x)).slice(1, 3), s = was && L.stars[was.id]?.[0];
+    return `<section class="own" style="${team2({ team: t })}"><div class="w">
+      <div><h2><b>${nth(seed(t))}</b> in the ${conf(t)}</h2><p>${rec(T[t].rec)}. ${seed(t) < 8 ? 'In the playoffs if the season ended today.' : 'Outside the playoffs if the season ended today.'} ${race(t)}</p></div>
+      <div><h3>Best at, and needs work</h3><ul>${keys.map(k => `<li><span>${k.name}</span><b>${k.text}</b>${chip(k.g, nth(k.r), `${nth(k.r)} of 32`)}</li>`).join('')}</ul></div>
+      <div><h3>Last game</h3><p>${was ? `<a href="#scores-${was.week}" data-do="game" data-b="${was.id}">${cap(headResult(was, t).replace(/^(\w+)/, { b: 'Beat', l: 'Lost', t: 'Tied' }[headResult(was, t)[0]]))}</a>. ${s && s[2] === t ? `${s[0]} ${s[4]}.` : ''}` : ''}</p>${soon.length ? `<h3>After this</h3><p>${soon.map(x => `${x.home === t ? 'vs' : 'at'} ${T[x.home === t ? x.away : x.home].name}, ${x.day}, ${x.short}`).join('<br>')}</p>` : ''}</div>
+      <p class="row"><a class="btn dark" href="#team-${t.toLowerCase()}">Open the ${T[t].name} page</a><button class="btn" data-do="change">Change team</button></p></div></section>`;
+  }
   const home = () => {
-    const g = bigGame(), { away: a, home: b } = g, done = ALLG.filter(x => x.week === L.week && x.final), top = [...done].sort((x, y) => news(y) - news(x)).slice(0, 6);
+    const g = bigGame(mine()), { away: a, home: b } = g, fresh = ALLG.filter(x => x.week > L.show && x.final), done = ALLG.filter(x => x.week === L.show && x.final), top = [...fresh, ...done].sort((x, y) => news(y) - news(x)).slice(0, 6), own = mine();
     return `<section class="face lead1">
         <div class="arena">${side(a)}${side(b)}</div>
-        <div class="tale"><p class="kick">${g.final ? `Final, ${g.date}` : `${LONG[g.day]} ${g.time} ET, Week ${g.week}`}</p><h1>${g.final ? headline(g) : `${T[a].name} at ${T[b].name}`}</h1><p>${g.final ? recap(g) : stakes(a, b)}</p>
+        <div class="tale"><p class="kick">${own ? `${T[own].name}, ${g.final ? 'last game' : 'next game'}. ` : ''}${g.final ? `Final, ${g.date}` : `${LONG[g.day]} ${g.time} ET, Week ${g.week}`}</p><h1>${g.final ? headline(g) : `${T[a].name} at ${T[b].name}`}</h1><p>${g.final ? recap(g) : stakes(a, b)}</p>
           <div class="ends"><b>${T[a].name}</b><b>${T[b].name}</b></div>${[0, 1, 2, 4, 6].map(i => row(a, b, i)).join('')}<p class="cap">Longer bars rank higher among the 32 teams.</p></div>
         <div class="by2">${credit(star(a))}${credit(star(b))}</div></section>
+      ${own ? ownTeam(own) : picker()}
       ${askbox()}
-      <div class="w two"><div class="bar"><h2>Week ${L.week} results</h2><a class="more" href="#scores-all">All scores</a></div><div class="pieces trio3">${top.map(piece).join('')}</div></div>
+      <div class="w two"><div class="bar"><h2>${fresh.length ? 'Latest' : `Week ${L.show}`} results</h2><a class="more" href="#scores-all">All scores</a></div><div class="pieces trio3">${top.map(piece).join('')}</div></div>
       <div class="band"><div class="w split"><section><div class="bar"><h2>Playoff picture</h2><a class="more" href="#standings">Standings</a></div><p class="how">If the season ended today. Seven teams from each conference get in.</p>${picture(9)}</section>
         <section><div class="bar"><h2>Plays that swung the week</h2></div><p class="how">The plays that raised a team’s chance of winning the most.</p><ol class="swings">${L.plays.slice(0, 5).map(swing).join('')}</ol></section></div></div>
       <div class="w two"><div class="bar"><h2>League leaders</h2><a class="more" href="#stats">All leaders</a></div><div class="ldrs">${['Passing yards', 'Rushing yards', 'Receiving yards', 'Sacks', 'Interceptions caught'].map(k => lead(board(k))).join('')}</div>
@@ -134,16 +156,16 @@ const makeNFL = kit => {
   const teams = () => crumbs('Teams', 'Every team’s results, schedule and numbers, one stat at a time.') + `<div class="w allw"><div class="clubs">${Object.entries(L.divs).map(([d, l]) => `<section><h2>${d}</h2>${l.map(t => `<a class="tile" href="#team-${t.toLowerCase()}" style="${team2({ team: t })}"><b>${t}</b><span>${full(t)}<small>${rec(T[t].rec)}</small></span></a>`).join('')}</section>`).join('')}</div></div>`;
   const logs = {};
   const club = t => {
-    const p = star(t), x = T[t], mine = ALLG.filter(g => g.away === t || g.home === t), squad = Object.values(PLAYERS).filter(q => q.team === t).sort((a, b) => 'QRWT'.indexOf(a.pos[0]) - 'QRWT'.indexOf(b.pos[0]) || b.proj - a.proj);
+    const p = star(t), x = T[t], played = ALLG.filter(g => g.away === t || g.home === t), squad = Object.values(PLAYERS).filter(q => q.team === t).sort((a, b) => 'QRWT'.indexOf(a.pos[0]) - 'QRWT'.indexOf(b.pos[0]) || b.proj - a.proj);
     const line = g => { const h = g.home === t, o = h ? g.away : g.home, us = g.score?.[h ? 1 : 0], them = g.score?.[h ? 0 : 1];
       return `<li><b>${g.week}</b>${badge(o)}<span><a href="#scores-${g.week}" data-do="game" data-b="${g.id}">${h ? 'vs' : 'at'} ${T[o].name}</a><small>${g.day}, ${g.short}${g.final ? '' : waiting(g) ? '' : `, ${g.time} ET`}</small></span>${g.score ? `<strong class="${us > them ? 'pos' : us < them ? 'neg' : ''}">${us > them ? 'W' : us < them ? 'L' : 'T'} ${us}-${them}</strong>` : waiting(g) ? '<small>Not in yet</small>' : ''}</li>` };
     return `<div class="hero" style="${team2({ team: t })}"><div class="w"><em aria-hidden="true">${t}</em><div class="pic">${photo(p, 1)}</div>
         <div class="name"><p>${x.div}</p><h1>${full(t)}</h1><p>${rec(x.rec)}, ${spot(t)}</p></div>
-        <div class="call"><h2>${nth(seed(t))} <a href="#standings-playoffs">${conf(t)} order</a></h2><p>${seed(t) < 8 ? 'In the playoffs if the season ended today.' : 'Outside the seven playoff spots today.'} They ${+x.run.slice(1) === 1 ? '' : 'have '}${{ W: 'won', L: 'lost', T: 'tied' }[x.run[0]]} ${+x.run.slice(1) === 1 ? 'their last game' : `${word(+x.run.slice(1))} in a row`}.</p></div></div>
+        <div class="call"><h2>${nth(seed(t))} <a href="#standings-playoffs">${conf(t)} order</a></h2><p>${seed(t) < 8 ? 'In the playoffs if the season ended today.' : 'Outside the seven playoff spots today.'} They ${+x.run.slice(1) === 1 ? '' : 'have '}${{ W: 'won', L: 'lost', T: 'tied' }[x.run[0]]} ${+x.run.slice(1) === 1 ? 'their last game' : `${word(+x.run.slice(1))} in a row`}.</p><p><button class="btn ${mine() === t ? '' : 'dark'}" data-do="fav" data-b="${mine() === t ? '' : t}">${mine() === t ? 'Your team. Remove' : 'Make this my team'}</button></p></div></div>
       <div class="facts"><dl class="w">${[[rec(x.home), 'At home'], [rec(x.away), 'Away'], [x.pf, 'Points for'], [x.pa, 'Points against']].map(([v, k]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div></div>
     <div class="w club2"><section><div class="bar"><h2>${x.name}, one stat at a time</h2></div>${eight(TS.map((_, i) => teamStat(t, i)))}
         ${chat(t, `the ${x.name}`, 'How good is the defense?')}</section>
-      <section><div class="bar"><h2>Season</h2></div><ol class="sched">${mine.map(line).join('')}</ol></section></div>
+      <section><div class="bar"><h2>Season</h2></div><ol class="sched">${played.map(line).join('')}</ol></section></div>
     ${squad.length ? `<div class="band"><div class="w"><div class="bar"><h2>Players</h2></div><div class="squad">${squad.map(q => `<a href="#player-${q.id}">${photo(q)}<span>${q.name}<small>${q.pos}${q.out ? `, ${q.out.toLowerCase()}` : ''}</small></span></a>`).join('')}</div></div></div>` : ''}<div class="w">${credit(p)}</div>`;
   };
   const bubble = ([who, text]) => who === 'fact' ? `<div class="fact">${explain(...text)}</div>` : `<div class="${who}">${esc(text)}</div>`;
@@ -157,18 +179,18 @@ const makeNFL = kit => {
   const chips = k => { const u = subject(k), i = steps[k] || 0, p = PLAYERS[k]; return `${i < u.n ? `<button class="btn dark" data-do="fact" data-b="${k}">${i ? 'Next: ' : 'Start with '}${u.at(i).name.toLowerCase()}</button>` : ''}${p ? `<a class="btn" href="#player-${k}/fantasy">Should I start him?</a>` : ''}` };
   const stepOn = k => { const i = steps[k] || 0; if (i >= subject(k).n) return null; steps[k] = i + 1; const m = ['fact', [k, i]]; (logs[k] ??= []).push(m); return m };
   const chat = (k, who, hint) => `<div class="tchat"><h2>Ask about ${who}</h2><p class="how">One number at a time, or ask your own question.</p><div id="tlog" role="log">${(logs[k] || []).map(bubble).join('')}</div><div id="steps" class="row">${chips(k)}</div><form id="askteam" data-t="${k}"><label class="vh" for="tq">Ask about ${who}</label><input id="tq" autocomplete="off" maxlength="300" placeholder="${hint}"><button class="btn dark">Ask</button></form></div>`;
-  const rows = p => { const x = L.lines[p.id][2]; return [...p.log.map(g => g.slice(0, -1)), ...(x ? [x] : [])] };
+  const rows = p => { const x = L.lines[p.id][2]; return [...p.log.map(g => g.slice(0, -1)), ...(x && !p.log.some(g => g[0] === x[0]) ? [x] : [])] };
   const glog = p => `<div class="scroll"><table class="t log"><thead><tr>${LOG[p.pos === 'QB' ? 'QB' : 'x'].slice(0, -1).map((h, i) => `<th scope="col" class="${i === 1 ? 'l' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${rows(p).reverse().map(g => `<tr>${g.map((v, i) => `<td class="${i === 1 ? 'l' : ''}">${v ?? '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const tabs = (p, on) => `<div class="ptabs"><div class="w" role="group" aria-label="${p.name}">${[['season', 'Season'], ['fantasy', 'Fantasy']].map(([k, t]) => `<a href="#player-${p.id}/${k}" ${k === on ? 'aria-current="true"' : ''}>${t}</a>`).join('')}</div></div>`;
   const FOUR = { QB: [1, 2, 4, 5], RB: [1, 3, 5, 6], WR: [1, 2, 3, 5], TE: [1, 2, 3, 5] }; // the numbers in the strip under the name
   function profile(p) {
-    const [games, , wk, did] = L.lines[p.id], S = LS[p.pos].map((_, i) => lineStat(p, i)), t = p.team, top = S[0], g = ALLG.filter(g => g.away === t || g.home === t), next = g.find(x => !x.final && !waiting(x)), now = g.find(x => x.week === L.week && x.final);
+    const [games, , wk, did] = L.lines[p.id], S = LS[p.pos].map((_, i) => lineStat(p, i)), t = p.team, top = S[0], g = ALLG.filter(g => g.away === t || g.home === t), next = g.find(x => !x.final && !waiting(x)), now = wk ? g.find(x => x.week === wk[0]) : g.filter(x => x.final).at(-1);
     const opp = x => `${x.home === t ? 'vs' : 'at'} ${T[x.home === t ? x.away : x.home].name}`;
     const idx = p.pos === 'QB' || p.pos === 'RB' ? 4 : 7, r = rows(p);
     return `<div class="hero" style="${team2(p)}"><div class="w"><em aria-hidden="true">${p.num}</em><div class="pic">${photo(p, 1)}</div>
         <div class="name"><p>${ONE[p.pos]}, number ${p.num}</p><h1>${p.name}</h1><p><a href="#team-${t.toLowerCase()}">${full(t)}</a>${p.out && !/stats|play/.test(p.out) ? `, ${p.out.toLowerCase()}` : p.injury ? `, ${p.injury.toLowerCase()} this week` : ''}</p></div>
         <div class="call"><h2>${top.text} <a href="#stats">${top.r && top.r < 100 ? `${nth(top.r)} among ${GROUP[p.pos]}` : ''}</a></h2><p><b>${top.name} in ${games} games</b></p>
-          ${now ? `<p>${did && !/ 0 (yards|passes)$/.test(did) ? `In Week ${L.week} he ${did}` : wk ? `He played in Week ${L.week}` : `He has no stats from Week ${L.week}`}. The ${T[t].name} ${headResult(now, t)}.</p>` : ''}${next ? `<p>Next: ${opp(next)}, ${next.day}, ${next.short}.</p>` : ''}</div></div>
+          ${now ? `<p>${did && !/ 0 (yards|passes)$/.test(did) ? `In Week ${now.week} he ${did}` : wk ? `He played in Week ${now.week}` : `He has no stats from Week ${now.week}`}. The ${T[t].name} ${headResult(now, t)}.</p>` : ''}${next ? `<p>Next: ${opp(next)}, ${next.day}, ${next.short}.</p>` : ''}</div></div>
       <div class="facts"><dl class="w">${FOUR[p.pos].map(i => S[i]).map(s => `<div><dt>${s.name.replace(' thrown', '')}</dt><dd>${s.text}</dd></div>`).join('')}</dl></div></div>${tabs(p, 'season')}
     <div class="w club2"><section><div class="bar"><h2>The season in numbers</h2></div>${eight(S)}<p class="note">Through ${L.through}. Ranks are among all ${GROUP[p.pos]}. Averages and rates rank only players with enough plays.</p></section>
       <section>${chat(p.id, last(p), 'What is he best at?')}</section></div>
@@ -184,5 +206,5 @@ const makeNFL = kit => {
   // Nicknames always count. A city counts when only one team plays there.
   const named = text => { const t = text.toLowerCase(), has = w => new RegExp(`(^|[^a-z0-9])${w.toLowerCase()}($|[^a-z0-9])`).test(t);
     return ABBR.filter(k => has(T[k].name) || has(T[k].name.replace(/s$/, '')) && !['jet', 'bill', 'brown', 'saint', 'chief', 'ram', 'bear', 'lion', 'giant', 'titan', 'bronco'].includes(T[k].name.toLowerCase().replace(/s$/, '')) || has(TEAMS[k][0]) && ABBR.filter(u => TEAMS[u][0] === TEAMS[k][0]).length === 1) };
-  return { profile, tabs, chips, stepOn, season1, home, scores, standings, stats, teams, club, facts, order, tops, named, logs, bubble, full, name: t => T[t].name, through: L.through };
+  return { pick, change, profile, tabs, chips, stepOn, season1, home, scores, standings, stats, teams, club, facts, order, tops, named, logs, bubble, full, name: t => T[t].name, through: L.through };
 };

@@ -2,7 +2,7 @@
 
 A clickable prototype of a fantasy football site: rankings, matchups, scores, a team page, and a page for each of 176 players. On a player's page an analyst chat explains six stats one at a time and builds them into a score. "The Playcaller" is the working name; it has not had a trademark check.
 
-It covers the week being played in the 2026 season. The six stats run through the last complete week, and scores are final scores only; nothing on the site is live. The two fantasy teams are made up.
+It covers the week being played in the 2026 season. The six stats run through the last complete week, and scores are final scores only; nothing on the site is live. The two fantasy teams are made up. A visitor can pick a favorite team, which is kept in their browser, and the front page then opens with it.
 
 An earlier version with cartoon players and a football field is at commit `37c62c7`. The lighter look before team colours is at `4b3485c`. The version that replays Week 16 of 2025 play by play is at `9e7e9d5`.
 
@@ -25,13 +25,13 @@ Open `index.html` in a browser. There is nothing to install or build. Typed open
 
 ## Update the stats
 
-```
-sh tools/fetch.sh data 2026
-python3 tools/export.py data 2026
-python3 tools/advanced.py data 2026
-```
+`.github/workflows/update.yml` does this every morning. It runs `tools/update.sh`, which downloads the files, builds the three data files, compares them with the ones on the site and opens every page. If anything fails, nothing is committed and the site keeps the data it has. GitHub runs the schedule only from the default branch, so the file has to be on `main` too.
 
-This needs Python with pandas and takes about a minute. It picks the first week that still has a game to play. Run it on Tuesday or later for the new week, and again before Sunday for the latest injury report. Pro Football Reference snap counts and nflverse stats usually arrive the day after a game.
+To run it by hand: `sh tools/update.sh 2026`. It needs Python with pandas, and Node with Playwright.
+
+- `tools/schedule.py` decides which games count as finished and when the site moves to the next week. A game counts once its score, plays and player stats all agree. The week changes once the snap counts and betting lines are in.
+- `tools/gate.py` holds the checks on the numbers, `tools/smoke.js` the check on the pages.
+- The year is set in `tools/update.sh`. The site covers the regular season only.
 
 ## Data credit
 

@@ -1,0 +1,71 @@
+"""Decide whether freshly made data may replace the data on the site: python3 tools/gate.py <folder with the old js files>
+
+Prints what is wrong and exits with 1 when anything looks incomplete or damaged. The old data then stays.
+"""
+import json
+import math
+import os
+import re
+import sys
+
+NAMES = {'stats.js': ['INFO', 'POOLS', 'ALLOWED', 'PLAYERS', 'GAMES'], 'league.js': ['LEAGUE'], 'advanced.js': ['ADV_OF', 'ADV_NORM', 'ADV']}
+
+
+def read(folder):
+    out = {}
+    for f, names in NAMES.items():
+        src = open(f'{folder}/{f}').read()
+        for n in names:
+            out[n] = json.loads(re.search(rf'^const {n} = (\{{.*?\}});$', src, re.S | re.M)[1])
+        out[f] = os.path.getsize(f'{folder}/{f}')
+    return out
+
+
+def holes(v, path=''):
+    """Where a value is not a number."""
+    if isinstance(v, float) and not math.isfinite(v): yield path
+    for k, x in v.items() if isinstance(v, dict) else enumerate(v) if isinstance(v, list) else (): yield from holes(x, f'{path}.{k}')
+
+
+def problems(new, old):
+    L, O, bad = new['LEAGUE'], old['LEAGUE'], []
+    need = lambda ok, why: ok or bad.append(why)
+    gaps = [p for k in new if k.isupper() for p in holes(new[k], k)]
+    need(not gaps, f'{len(gaps)} values are not numbers, first {gaps[:3]}')
+    for f in NAMES: need(new[f] > .6 * old[f], f'{f} shrank from {old[f]} to {new[f]} bytes')
+    final = lambda x: {(g[0], g[4], g[5]): g[6:8] for g in x['games'] if len(g) > 6}
+    a, b = final(O), final(L)
+    need(new['INFO']['season'] == L['season'] == O['season'], 'the season changed')
+    need(len(L['games']) == 272, f'{len(L["games"])} games instead of 272')
+    need(not a.keys() - b.keys(), f'finished games went missing: {sorted(a.keys() - b.keys())[:4]}')
+    changed = [k for k in a if k in b and a[k] != b[k]]
+    need(len(changed) <= 1, f'{len(changed)} final scores changed: {changed[:4]}')
+    need(new['INFO']['week'] == L['week'] >= O['week'], f'the week went from {O["week"]} to {L["week"]} and {new["INFO"]["week"]}')
+    need(len(L['teams']) == 32 and all(len(t['stats']) == 8 for t in L['teams'].values()), 'a team is missing')
+    need(sum(sum(t['rec']) for t in L['teams'].values()) == 2 * len(b), 'the records do not add up to the finished games')
+    need(sum(t['pf'] - t['pa'] for t in L['teams'].values()) == 0, 'points for and against do not match')
+    need(all(sorted(x for d in L['divs'] if d.startswith(c) for x in L['divs'][d]) == sorted(s) and len(s) == 16 for c, s in L['seeds'].items()), 'the seeds do not hold every team')
+    need(len(L['leaders']) == 10 and all(len(r) == 10 for _, r in L['leaders']), 'a leader list is short')
+    drops = [t for (t, r), (_, q) in zip(L['leaders'], O['leaders']) if r[0][3] < q[0][3] * .97]
+    need(not drops, f'the leader went down in {drops}')
+    P, Q = new['PLAYERS'], old['PLAYERS']
+    need(set(P) == set(L['lines']), 'players and season lines do not match')
+    for pos, least in dict(QB=22, RB=34, WR=46, TE=22).items():  # with six teams on a bye, a few less than usual
+        n = sum(p['pos'] == pos for p in P.values()); need(n >= least, f'only {n} players at {pos}')
+    kept = len(P.keys() & Q.keys()) / len(Q)
+    need(kept >= .6, f'only {kept:.0%} of the players are still there')
+    fewer = [k for k in L['lines'] if k in O['lines'] and L['lines'][k][0] < O['lines'][k][0]]
+    need(len(fewer) <= 2, f'{len(fewer)} players lost games: {fewer[:4]}')
+    need(len(new['ADV']) >= .9 * len(P), f'advanced stats for only {len(new["ADV"])} of {len(P)} players')
+    both = new['ADV'].keys() & old['ADV'].keys()
+    for k in ('pa', 'blitz', 'box', 'drop', 'epa'):  # how many plays each advanced number rests on, among players in both
+        n, o = (sum(x['ADV'][p][k][2] for p in both if k in new['ADV'][p] and k in old['ADV'][p]) for x in (new, old))
+        need(n >= .97 * o, f'advanced stat {k} rests on {n} plays, down from {o}')
+    return bad
+
+
+if __name__ == '__main__':
+    new, old = read('js'), read(sys.argv[1])
+    bad = problems(new, old)
+    print('\n'.join(['Not good enough to go on the site:'] + bad) if bad else f'Good: week {new["INFO"]["week"]}, scores through {new["INFO"]["scores"]}, {len(new["PLAYERS"])} players')
+    sys.exit(bool(bad))

@@ -89,4 +89,4 @@ norm = dict(QB=field(throws), WR=field(at('WR')), TE=field(at('TE')), RB=lanes(r
 js = f'/* Made by tools/advanced.py. Real {year} numbers through Week {INFO["week"] - 1}.\n   Play values: nflverse (CC BY 4.0). Charting: FTN Data via nflverse. This file is shared under CC BY-SA 4.0. */\n'
 js += f'const ADV_OF = {json.dumps(of)};\nconst ADV_NORM = {json.dumps(norm)};\nconst ADV = {{\n' + ',\n'.join(f'  {json.dumps(k)}: {json.dumps(dict(v, map=maps[k]))}' for k, v in adv.items()) + '\n};\n'
 open('js/advanced.js', 'w').write(js)
-print(len(adv), 'players, missing', missing, len(js), 'bytes'); print(json.dumps(of))
+print(len(adv), 'players, missing', missing, len(js), 'bytes')

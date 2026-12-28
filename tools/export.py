@@ -5,6 +5,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 import pandas as pd
 import check
+import schedule
 import stats
 
 folder, year = sys.argv[1], int(sys.argv[2])
@@ -12,13 +13,12 @@ slug = lambda n: ''.join(c for c in n.lower().replace(' ', '-') if c.isalnum() o
 last = lambda n: ' '.join(w for w in n.split()[1:] if w not in ('Jr.', 'Sr.', 'II', 'III'))
 r2 = lambda v: round(float(v), 2)
 
-fixtures = pd.read_csv(f'{folder}/games.csv', low_memory=False)
-fixtures = fixtures[(fixtures.season == year) & (fixtures.game_type == 'REG')]
-WEEK = int(fixtures[fixtures.home_score.isna()].week.min())  # the first week with a game still to play
+fixtures = schedule.fixtures(folder, year)
+WEEK = schedule.current(fixtures, folder, year)
 s, b, slate = stats.load(folder, year)
 # Snap counts come out a day or so after the box scores, so this week's points are read from the box scores.
 box = pd.read_csv(f'{folder}/stats_player_week_{year}.csv.gz', low_memory=False)
-box = box[box.week == WEEK].set_index('player_id').fantasy_points_ppr
+box = box[(box.week == WEEK) & box.game_id.isin(fixtures[fixtures.home_score.notna()].game_id)].set_index('player_id').fantasy_points_ppr
 counted = set(pd.read_csv(f'{folder}/snap_counts_{year}.csv.gz').game_id)
 assert s.week.max() >= WEEK - 1, 'the stats files are behind the schedule'
 roster = pd.read_csv(f'{folder}/roster_weekly_{year}.csv', low_memory=False)
@@ -34,7 +34,7 @@ runs = b[(b.play_type == 'run') & (b.qb_kneel != 1) & (b.two_point_attempt != 1)
 side = lambda v: {'left': 0, 'middle': 1, 'right': 2}.get(v, 1)
 
 players = {}
-for r in d.sort_values(['pos', 'end'], ascending=[True, False]).itertuples():
+for r in d.sort_values(['pos', 'end', 'name'], ascending=[True, False, True]).itertuples():
     name = r.name
     six, four, games = r.six, r.six.tail(4), set(r.six.game_id)
     p = dict(name=name, pos=r.pos, team=r.team, eff=r2(r.eff), form=[r2(v) for v in six.ppr], log=[
@@ -80,7 +80,7 @@ for g in fixtures[fixtures.week == WEEK].sort_values(['gameday', 'gametime']).it
     x = dict(away=g.away_team, home=g.home_team, day=when.strftime('%a'), time=when.strftime('%-I:%M %p ET'), kick=when.astimezone(ZoneInfo('UTC')).strftime('%Y-%m-%dT%H:%MZ'))
     if pd.notna(g.home_score): x.update(score=[int(g.away_score), int(g.home_score)], final='Final/OT' if g.overtime == 1 else 'Final')
     games[g.game_id] = x
-done = fixtures[(fixtures.week <= WEEK) & fixtures.home_score.notna()].gameday.max()
+done = fixtures[fixtures.home_score.notna()].gameday.max()
 # How the score has done this season, over the weeks that are complete.
 o = check.results(s, slate, WEEK - 1)
 t, m = 100 * check.pairs(o).mean(), o.groupby(['pos', 'call']).actual.mean()
