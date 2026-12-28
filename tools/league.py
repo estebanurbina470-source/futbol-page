@@ -25,10 +25,12 @@ DIV = {t: d for d, c in CLUBS.items() for t in c}
 slug = lambda n: ''.join(c for c in n.lower().replace(' ', '-') if c.isalnum() or c == '-')
 pages = {k: json.loads(v) for k, v in re.findall(r'^  "([^"]+)": (\{"name".*?\}),?$', open('js/stats.js').read(), re.M)}
 
-g = schedule.fixtures(folder, year)
-done = g[g.home_score.notna()]
+g = schedule.fixtures(folder, year, playoffs=True)
+g = g[g.home_team.isin(DIV) & g.away_team.isin(DIV)]  # a round can be listed before its teams are known
+ended = g[g.home_score.notna()]  # with the playoffs
+done = ended[ended.week <= schedule.REGULAR]  # standings, team stats and season totals count the regular season only
 WEEK = schedule.current(g, folder, year)
-SHOW = max(w for w in done.week.unique() if (done.week == w).sum() >= 4)  # the front page tells the story of the newest week with a few results
+SHOW = max(w for w in ended.week.unique() if (ended.week == w).sum() >= min(4, (g.week == w).sum()))  # the front page tells the story of the newest week with a few results
 
 # ---------- Standings. One row per team and finished game: opponent, points for and against, at home or not.
 rows = [r for x in done.itertuples() for r in (
@@ -119,7 +121,8 @@ def streak(t):
 
 # ---------- Team stats from the play-by-play
 b = pd.read_csv(f'{folder}/play_by_play_{year}.csv.gz', low_memory=False)
-b = b[(b.season_type == 'REG') & b.game_id.isin(done.game_id)]
+every = b[b.game_id.isin(ended.game_id)]
+b = b[b.game_id.isin(done.game_id)]
 p = b[b.play_type.isin(['pass', 'run']) & (b.two_point_attempt != 1)]
 off, dfn = p.groupby('posteam'), p.groupby('defteam')
 third = off.third_down_converted.sum() / (off.third_down_converted.sum() + off.third_down_failed.sum()) * 100
@@ -142,8 +145,9 @@ for d, c in CLUBS.items():
 
 # ---------- League leaders and the week's best games
 s = pd.read_csv(f'{folder}/stats_player_week_{year}.csv.gz', low_memory=False)
-s = s[(s.season_type == 'REG') & s.game_id.isin(done.game_id)].sort_values('week')
-who = s.groupby('player_id').agg(name=('player_display_name', 'last'), pos=('position', 'last'), team=('team', 'last'))
+box = s[s.game_id.isin(ended.game_id)].sort_values('week')
+s = box[box.game_id.isin(done.game_id)]
+who = box.groupby('player_id').agg(name=('player_display_name', 'last'), pos=('position', 'last'), team=('team', 'last'))
 num = lambda v: int(v) if float(v).is_integer() else round(float(v), 1)
 tag = lambda n, pos: slug(n) if pages.get(slug(n), {}).get('pos') == pos else ''  # two players can share a name
 roster = pd.read_csv(f'{folder}/roster_weekly_{year}.csv', usecols=['week', 'gsis_id', 'jersey_number'], low_memory=False)
@@ -173,8 +177,8 @@ def line(r):
 
 
 stars = {}
-final = done.set_index('game_id')
-for gid, v in s[s.position.isin(['QB', 'RB', 'WR', 'TE'])].groupby('game_id'):
+final = ended.set_index('game_id')
+for gid, v in box[box.position.isin(['QB', 'RB', 'WR', 'TE'])].groupby('game_id'):
     x = final.loc[gid]
     win = x.home_team if x.home_score >= x.away_score else x.away_team
     m = v[v.team == win].nlargest(1, 'fantasy_points_ppr')
@@ -199,6 +203,8 @@ LINES = {
     'WR': [(tot.receiving_yards, 0, None), (tot.receptions, 0, None), (tot.receiving_tds, 0, None), (tot.targets, 0, None), (100 * tot.receptions / tot.targets, 0, hands), (tot.receiving_yards / tot.receptions, 0, hands), (tot.receiving_yards_after_catch, 0, None), (tot.receiving_first_downs, 0, None)]}
 LINES['TE'] = LINES['WR']
 lines = {}
+latest = {t: int(ended[(ended.home_team == t) | (ended.away_team == t)].week.max()) for t in DIV}
+recent = min(WEEK, schedule.REGULAR) - 1  # the game log in stats.js stops before this week's games
 for pos in LINES:
     cols = []
     for v, low, enough in LINES[pos]:
@@ -208,19 +214,19 @@ for pos in LINES:
     for i in tot.index[tot.pos == pos]:
         k = tag(who.name[i], pos)
         if not k: continue
-        x = s[(s.player_id == i) & (s.week >= SHOW)].tail(1)
+        x = box[(box.player_id == i) & (box.week >= recent)]
         assert k not in lines, k
-        lines[k] = [int(tot.games[i]), [[0 if pd.isna(v.get(i)) else round(float(v[i]), 2), int(rk.get(i, 0)), size] for v, rk, size in cols]]
-        for q in x.itertuples():  # his game this week or last, in the columns of the game log
+        lines[k] = [int(tot.games[i]), [[0 if pd.isna(v.get(i)) else round(float(v[i]), 2), int(rk.get(i, 0)), size] for v, rk, size in cols], []]
+        for q in x.itertuples():  # his newest games, playoffs included, in the columns of the game log
             opp = ('at ' if q.game_id.endswith('_' + q.opponent_team) else 'vs ') + q.opponent_team
             got = [q.completions, q.attempts, q.passing_yards, q.passing_tds, q.passing_interceptions, q.rushing_yards, q.rushing_tds] if pos == 'QB' else [None, q.carries, q.rushing_yards, q.targets, q.receptions, q.receiving_yards, q.rushing_tds + q.receiving_tds]
-            lines[k].append([int(q.week), opp] + [None if v is None else int(v) for v in got])
-            lines[k].append(line(q))
+            lines[k][2].append([int(q.week), opp] + [None if v is None else int(v) for v in got])
+            if q.week == latest[q.team]: lines[k] += [int(q.week), line(q)]  # a word on his team's last game
 assert set(lines) == set(pages), set(pages) ^ set(lines)
 
 # ---------- The plays that moved a team's chance of winning the most, one from each game
 full = who.name.to_dict()
-q = b[(b.week == SHOW) & b.play_type.isin(['pass', 'run', 'field_goal']) & (b.wpa > 0) & (b.fumble_lost != 1)].nlargest(60, 'wpa').drop_duplicates('game_id')
+q = every[(every.week == SHOW) & every.play_type.isin(['pass', 'run', 'field_goal']) & (every.wpa > 0) & (every.fumble_lost != 1)].nlargest(60, 'wpa').drop_duplicates('game_id')
 plays = []
 for r in q.head(6).itertuples():
     y, td = int(r.yards_gained), r.touchdown == 1 and r.td_team == r.posteam
@@ -239,7 +245,7 @@ for r in q.head(6).itertuples():
 utc = lambda x: datetime.fromisoformat(f'{x.gameday}T{x.gametime}').replace(tzinfo=ZoneInfo('America/New_York')).astimezone(ZoneInfo('UTC')).strftime('%Y-%m-%dT%H:%MZ')
 games = [[int(x.week), x.gameday, datetime.fromisoformat(f'{x.gameday}T{x.gametime}').strftime('%-I:%M %p'), utc(x), x.away_team, x.home_team]
          + ([int(x.away_score), int(x.home_score), int(x.overtime), round(float(x.spread_line), 1)] if pd.notna(x.home_score) else []) for x in g.itertuples()]
-out = dict(week=WEEK, show=int(SHOW), season=year, through=datetime.fromisoformat(done.gameday.max()).strftime('%a, %b %-d'), divs=divs, seeds=seeds, stars=stars, plays=plays, leaders=leaders, teams=teams, lines=lines)
+out = dict(week=WEEK, show=int(SHOW), season=year, through=datetime.fromisoformat(ended.gameday.max()).strftime('%a, %b %-d'), divs=divs, seeds=seeds, stars=stars, plays=plays, leaders=leaders, teams=teams, lines=lines)
 js = f'/* Made by tools/league.py. The {year} season through {out["through"]}. Data: nflverse (CC BY 4.0). Standings and seeds are our own count, with the NFL tiebreakers. */\nconst LEAGUE = {{\n'
 js += ''.join(f'  {json.dumps(k)}: {json.dumps(v)},\n' for k, v in out.items() if k != 'lines') + '  "lines": {\n' + ',\n'.join(f'    {json.dumps(k)}: {json.dumps(v)}' for k, v in lines.items()) + '\n  },\n' + '  "games": [\n' + ',\n'.join('    ' + json.dumps(x) for x in games) + '\n  ]\n};\n'
 open('js/league.js', 'w').write(js)

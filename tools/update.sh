@@ -13,8 +13,8 @@ python3 tools/export.py "$DATA" "$year"
 python3 -W ignore tools/league.py "$DATA" "$year"
 python3 tools/advanced.py "$DATA" "$year"
 python3 tools/gate.py "$work/old"
-# A new address for each version, so a browser never mixes old and new files.
-for f in stats league advanced; do sed -i "s|js/$f\.js[^\"]*\"|js/$f.js?v=$(sha1sum js/$f.js | cut -c1-8)\"|" index.html; done
+# Every file gets its own version, so a phone never mixes a new data file with an old page script.
+for f in $(grep -oE '(js|css)/[a-z]+\.(js|css)' index.html | sort -u); do sed -i "s|\"$f[^\"]*\"|\"$f?v=$(sha1sum $f | cut -c1-8)\"|" index.html; done
 FACTS=js/facts.json node tools/smoke.js .
 trap - EXIT
 rm -rf "$work"

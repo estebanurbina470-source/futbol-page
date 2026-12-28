@@ -36,15 +36,19 @@ def problems(new, old):
     final = lambda x: {(g[0], g[4], g[5]): g[6:8] for g in x['games'] if len(g) > 6}
     a, b = final(O), final(L)
     need(new['INFO']['season'] == L['season'] == O['season'], 'the season changed')
-    need(len(L['games']) == 272, f'{len(L["games"])} games instead of 272')
+    need(sum(g[0] <= 18 for g in L['games']) == 272, f'{len(L["games"])} games, but a regular season has 272')
     need(not a.keys() - b.keys(), f'finished games went missing: {sorted(a.keys() - b.keys())[:4]}')
     changed = [k for k in a if k in b and a[k] != b[k]]
     need(len(changed) <= 1, f'{len(changed)} final scores changed: {changed[:4]}')
-    need(new['INFO']['week'] == L['week'] >= O['week'], f'the week went from {O["week"]} to {L["week"]} and {new["INFO"]["week"]}')
+    need(new['INFO']['week'] == min(L['week'], 18) and L['week'] >= O['week'], f'the week went from {O["week"]} to {L["week"]} and {new["INFO"]["week"]}')
     need(len(L['teams']) == 32 and all(len(t['stats']) == 8 for t in L['teams'].values()), 'a team is missing')
-    need(sum(sum(t['rec']) for t in L['teams'].values()) == 2 * len(b), 'the records do not add up to the finished games')
+    need(sum(sum(t['rec']) for t in L['teams'].values()) == 2 * sum(k[0] <= 18 for k in b), 'the records do not add up to the finished games')
     need(sum(t['pf'] - t['pa'] for t in L['teams'].values()) == 0, 'points for and against do not match')
     need(all(sorted(x for d in L['divs'] if d.startswith(c) for x in L['divs'][d]) == sorted(s) and len(s) == 16 for c, s in L['seeds'].items()), 'the seeds do not hold every team')
+    for c, s in L['seeds'].items():  # the opening playoff games have to fit our own seeds: 2 plays 7, 3 plays 6, 4 plays 5
+        first = {(s.index(g[5]) + 1, s.index(g[4]) + 1) for g in L['games'] if g[0] == 19 and g[5] in s and g[4] in s}
+        need(first <= {(2, 7), (3, 6), (4, 5)}, f'the {c} playoff games do not fit the seeds: {sorted(first)}')
+    need(all(sum(g[0] == w for g in L['games']) <= n for w, n in ((19, 6), (20, 4), (21, 2), (22, 1))), 'too many games in a playoff round')
     need(len(L['leaders']) == 10 and all(len(r) == 10 for _, r in L['leaders']), 'a leader list is short')
     drops = [t for (t, r), (_, q) in zip(L['leaders'], O['leaders']) if r[0][3] < q[0][3] * .97]
     need(not drops, f'the leader went down in {drops}')

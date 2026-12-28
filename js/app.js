@@ -249,8 +249,8 @@ async function askTeam(t, text) {
     set(r.text.trim() || 'I don’t have an answer for that one.');
   } catch (e) { set(e?.code === 'rate_limited' ? 'Too many questions at once. Give it a minute and ask again.' : 'I couldn’t answer that. The player and team pages still work.') } finally { busy = false }
 }
-const factsOf = (p, me = true) => `${p.name} (${p.pos}, ${TEAMS[p.team][0]}, ${fixture(p)}, ${status(p)}${p.actual == null ? '' : `, scored ${p.actual.toFixed(1)}`}${!me ? '' : slotOf(p.id) ? ', in the user’s starting lineup' : mine(p.id) ? ', on the user’s bench' : ''}): ${p.stats.map(s => `${s.d.name} ${s.text} (${rankText(s)})`).join('; ')}. Season through ${INFO.scores}: ${NFL.season1(p)}. Advanced: ${DEEP.facts(p)}. Expected ${p.proj.toFixed(1)}, range ${p.low.toFixed(1)} to ${p.high.toFixed(1)}. Score ${p.score}, call: ${callOf(p.score)}.`;
-const MANUAL = `You are the analyst on an NFL stats site with a fantasy football section. It covers ${WEEK} of the ${INFO.season} season, with player stats through ${UPTO} and final scores through ${INFO.scores}. Answer football questions as football questions, and bring up fantasy only when the user does. Rules: use only what is below. Never add anything from memory, including other injuries, news, weather or results. If asked about a player or team that isn't below, say to open that page with the search at the top. Explain in plain words for someone who may not know the stat. Lead with the answer. At most 80 words, plain text, no markdown or lists. Scoring is one point per catch. The site's score runs from 0 to 100 with 50 as average; 60 and up means start, under 40 means sit.`;
+const factsOf = (p, me = true) => `${p.name} (${p.pos}, ${TEAMS[p.team][0]}, ${fixture(p)}, ${status(p)}${p.actual == null ? '' : `, scored ${p.actual.toFixed(1)}`}${!me ? '' : slotOf(p.id) ? ', in the user’s starting lineup' : mine(p.id) ? ', on the user’s bench' : ''}): ${p.stats.map(s => `${s.d.name} ${s.text} (${rankText(s)})`).join('; ')}. Season through ${NFL.over ? 'Week 18' : NFL.through}: ${NFL.season1(p)}. Advanced: ${DEEP.facts(p)}. Expected ${p.proj.toFixed(1)}, range ${p.low.toFixed(1)} to ${p.high.toFixed(1)}. Score ${p.score}, call: ${callOf(p.score)}.`;
+const MANUAL = `You are the analyst on an NFL stats site with a fantasy football section. It covers ${WEEK} of the ${INFO.season} season, with player stats through ${UPTO} and final scores through ${LEAGUE.through}. Answer football questions as football questions, and bring up fantasy only when the user does. Rules: use only what is below. Never add anything from memory, including other injuries, news, weather or results. If asked about a player or team that isn't below, say to open that page with the search at the top. Explain in plain words for someone who may not know the stat. Lead with the answer. At most 80 words, plain text, no markdown or lists. Scoring is one point per catch. The site's score runs from 0 to 100 with 50 as average; 60 and up means start, under 40 means sit.`;
 const brief = (extra, clubs = []) => `${MANUAL}
 ${NFL.order()}
 ${NFL.tops()}
@@ -434,7 +434,7 @@ function cell(id, g) {
   const side = (t, i) => `<span class="${g.final && g.score[i] < g.score[1 - i] ? 'lost' : ''}"><b>${t}</b>${g.score ? `<b>${g.score[i]}</b>` : ''}</span>`, c = clockOf(g).replace(' ET', '');
   return `<button data-do="game" data-b="${id}" aria-label="${TEAMS[g.away][0]} ${g.score?.[0] ?? ''} at ${TEAMS[g.home][0]} ${g.score?.[1] ?? ''}, ${c}"><em>${c}</em>${side(g.away, 0)}${side(g.home, 1)}</button>`;
 }
-const strip = () => { $('#strip').innerHTML = Object.entries(GAMES).sort(([, a], [, b]) => order(a) - order(b) || (a.kick < b.kick ? -1 : 1)).map(([id, g]) => cell(id, g)).join('') };
+const strip = () => { $('#strip').innerHTML = NFL.games(NFL.week).map(g => [g.id, { ...g, time: `${g.time} ET`, final: g.final && (g.ot ? 'Final/OT' : 'Final') }]).sort(([, a], [, b]) => order(a) - order(b) || (a.kick < b.kick ? -1 : 1)).map(([id, g]) => cell(id, g)).join('') };
 
 /* ---------- Routing, search, start ---------- */
 let view = 'home', arg = '', mode = 'season'; // mode: which tab of a player page is open
@@ -446,7 +446,7 @@ Object.assign(PAGES, { home: NFL.home, scores: NFL.scores, standings: NFL.standi
 // The Fantasy pages share one menu entry and carry their own row of links.
 const FANTASY = [['fantasy', 'Start or sit'], ['rankings', 'Rankings'], ['matchups', 'Matchups'], ['team', 'My lineup'], ['leagues', 'Leagues']];
 const fantasyPlayer = () => view === 'player' && mode === 'fantasy', isFantasy = () => FANTASY.some(([k]) => k === view) || fantasyPlayer();
-const fanbar = () => isFantasy() ? `<div class="sub" role="group" aria-label="Fantasy pages"><div class="w"><b>Fantasy</b>${FANTASY.map(([k, t]) => `<a href="#${k}" ${k === view ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div></div>` : '';
+const fanbar = () => isFantasy() ? `<div class="sub" role="group" aria-label="Fantasy pages"><div class="w"><b>Fantasy</b>${FANTASY.map(([k, t]) => `<a href="#${k}" ${k === view ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div></div>${NFL.over ? `<p class="w done">The fantasy season is over. These are the final numbers from ${WEEK}.</p>` : ''}` : '';
 function draw() {
   const typed = $('#q')?.value;
   $('#page').innerHTML = fanbar() + PAGES[view](arg); $('#page').className = view;
@@ -517,9 +517,9 @@ addEventListener('hashchange', show);
 
 function boot(d) {
   $('#brand').innerHTML = `<img src="img/logo.svg" alt="${BRAND.name}">`;
-  $('#when').innerHTML = `<b>${WEEK}</b><span>Scores to ${INFO.scores.split(', ')[1].replace(' ', '\u00a0')}</span>`;
+  $('#when').innerHTML = `<b>${NFL.wkName(NFL.week).replace(' round', '').replace('Conference championships', 'Conference')}</b><span>Scores to ${NFL.through.split(', ')[1].replace(' ', '\u00a0')}</span>`;
   $('#foot').innerHTML = `<div class="w"><div><img class="mark" src="img/logo.svg" alt="${BRAND.name}"><p>NFL scores, standings and stats, explained one number at a time. A prototype, not connected with the NFL or its clubs.</p></div>
-    <div><h2>NFL</h2><a href="#scores-all">Scores</a><a href="#standings">Standings</a><a href="#stats">Stats</a><a href="#teams">Teams</a></div><div><h2>Fantasy</h2>${FANTASY.map(([k, t]) => `<a href="#${k}">${t}</a>`).join('')}</div><div><h2>About</h2><a href="#about">How the score works</a><a href="https://github.com/nflverse/nflverse-data">nflverse data</a></div><p>Scores, standings and league leaders run through ${INFO.scores}. Fantasy and the advanced stats use Weeks 1 to ${INFO.week - 1} of ${INFO.season}. ${SOURCE.replace(/^.*?\. /, '')}</p></div>`;
+    <div><h2>NFL</h2><a href="#scores-all">Scores</a><a href="#standings">Standings</a><a href="#stats">Stats</a><a href="#teams">Teams</a></div><div><h2>Fantasy</h2>${FANTASY.map(([k, t]) => `<a href="#${k}">${t}</a>`).join('')}</div><div><h2>About</h2><a href="#about">How the score works</a><a href="https://github.com/nflverse/nflverse-data">nflverse data</a></div><p>${NFL.over ? `Scores run through ${NFL.through}. Standings and leaders cover the regular season.` : `Scores, standings and league leaders run through ${NFL.through}.`} Fantasy and the advanced stats use Weeks 1 to ${INFO.week - 1} of ${INFO.season}. ${SOURCE.replace(/^.*?\. /, '')}</p></div>`;
   if (d?.st) Object.assign(st, d.st);
   const saved = store.get('lineup-2026');
   if (saved && SLOTS.every(s => mine(saved[s.id]) && PLAYERS[saved[s.id]].pos === s.pos) && new Set(Object.values(saved)).size === SLOTS.length) st.lineup = saved;
