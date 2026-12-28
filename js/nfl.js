@@ -169,7 +169,7 @@ const makeNFL = kit => {
       ${d ? `<h2>Scoring</h2><table class="drives"><thead><tr><th></th><th></th><th></th><th class="n">${a}</th><th class="n">${b}</th></tr></thead><tbody>${d.scoring.map(([n, time, t, what, x, y]) => `${n !== q && (q = n) ? `<tr class="q"><th colspan="5" scope="rowgroup">${n > 4 ? 'Overtime' : `${cap(['', 'first', 'second', 'third', 'fourth'][n])} quarter`}</th></tr>` : ''}<tr><td>${time}</td><td>${t}</td><td>${esc(what)}</td><td class="n">${x}</td><td class="n">${y}</td></tr>`).join('')}</tbody></table>` : ''}</section>
       <aside>${p ? `<figure style="${team2(p)}">${photo(p, 1)}<figcaption>${p.name} ${s[4]}.${credit(p)}</figcaption></figure>` : ''}${d ? `<h2>Team stats</h2><table class="sides">${ends}<tbody>${TEAMROWS.map((n, i) => `<tr><th scope="row">${n}</th><td>${d.teams[0][i]}</td><td>${d.teams[1][i]}</td></tr>`).join('')}</tbody></table>${men(0)}${men(1)}<p class="note">Compiled from the play-by-play. ${DATA}</p>` : ''}</aside></div>`;
   }
-  const idFor = (n, t) => Object.values(PLAYERS).find(p => p.name === n && p.team === t)?.id;
+  const idFor = (n, t) => Object.values(PLAYERS).find(p => p.name === n.replace(/'/g, '’') && p.team === t)?.id;
 
   /* ---------- Scores: any week of the season ---------- */
   const mark = g => g.final ? g.final : waiting(g) ? 'Score not in yet' : `${LONG[g.day]}, ${g.time} ET`;

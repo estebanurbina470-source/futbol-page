@@ -320,3 +320,7 @@ body:has(.room) :is(#scores, #foot) { display: none } body:has(.room) #top { pos
 .head h1, .rhead h1, .asktop h1 { font-size: clamp(30px, 3.6vw, 44px) } .lead1 .tale h2 { font-size: 30px }
 .club, .row32 b, .tile > b { font-family: Kanit, var(--head); font-style: italic; font-stretch: normal }
 @media (max-width: 480px) { .asktop h1 { font-size: min(7.6vw, 30px) } }
+.tier h2, .lineups > h2, .side h2:not(.panel h2) { font: italic 800 22px/1.15 Kanit, var(--head); letter-spacing: 0; text-transform: uppercase }
+.stat > p:not(.cap) { margin-top: 12px } .stat > p:not(.cap) + .cap { margin-top: 6px }
+.scroll + .key { margin-top: 14px } .bar small { font-size: 14px; color: var(--dim) }
+.front aside h2 { font: italic 800 22px/1.15 Kanit, var(--head); letter-spacing: 0; text-transform: uppercase }
