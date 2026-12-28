@@ -15,6 +15,6 @@ python3 tools/advanced.py "$DATA" "$year"
 python3 tools/gate.py "$work/old"
 # A new address for each version, so a browser never mixes old and new files.
 for f in stats league advanced; do sed -i "s|js/$f\.js[^\"]*\"|js/$f.js?v=$(sha1sum js/$f.js | cut -c1-8)\"|" index.html; done
-node tools/smoke.js .
+FACTS=js/facts.json node tools/smoke.js .
 trap - EXIT
 rm -rf "$work"

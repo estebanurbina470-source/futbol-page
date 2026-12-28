@@ -33,6 +33,10 @@ To run it by hand: `sh tools/update.sh 2026`. It needs Python with pandas, and N
 - `tools/gate.py` holds the checks on the numbers, `tools/smoke.js` the check on the pages.
 - The year is set in `tools/update.sh`. The site covers the regular season only.
 
+## Open questions with AI (off)
+
+`supabase/functions/ask` answers typed questions with Claude. It is not deployed, and `ASK.on` in `js/app.js` is false. To switch it on: run `supabase/migrations/0003_ask.sql` in the SQL editor, deploy the function with JWT checks off, set the secrets named at the top of `index.ts` in Supabase, then set `ASK.on` to true. Limits: 4 questions a minute and 20 a day for each visitor, $5 a day and $80 a month for everyone. Past those, the site points people to the player and team pages.
+
 ## Data credit
 
 Stats and scores come from [nflverse](https://github.com/nflverse/nflverse-data) (CC BY 4.0), with snap counts from Pro Football Reference via nflverse. The numbers were combined and summarised from the originals.

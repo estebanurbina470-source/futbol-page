@@ -193,6 +193,16 @@ function named(text) {
   for (const g of Object.values(by)) hit.push(g.sort((a, b) => (b.id === pid) - (a.id === pid) || mine(b.id) - mine(a.id) || b.proj - a.proj)[0]);
   return hit;
 }
+// Open questions on the public site go to the server function in supabase/functions/ask. Off until it is set up there.
+const ASK = { on: false, url: 'https://atmwcbvoqjhatieclzow.supabase.co/functions/v1/ask' };
+const STOP = { minute: 'That was a lot of questions at once. Give it a minute and ask again.', day: 'You have used today’s questions. They start again tomorrow.', long: 'That question is too long. Try a shorter one.' };
+const PAGES_WORK = 'The analyst can’t take open questions right now. Type a player or a team in the search at the top to get the numbers one stat at a time.';
+async function askServer(question, players, teams, past) {
+  try {
+    const r = await fetch(ASK.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, players: [...new Set(players.map(p => p.id))], teams: [...new Set(teams)], past }), signal: AbortSignal.timeout(50000) }), a = await r.json();
+    return a.text || STOP[a.stop] || PAGES_WORK;
+  } catch { return PAGES_WORK }
+}
 const RULES = `Every player starts at 50, an average player at the position. Each stat adds points when he ranks in the better half of the group and takes points away in the worse half. How much each stat counts depends on the position, and those weights come from three past seasons, 2022 to 2024. From 60 up the call is Start, under 40 it is Sit, and anything between is a toss-up.
 
 This season we checked it on every week from Week 7 to ${UPTO}. ${Object.keys(GROUP).map(k => `${cap(GROUP[k])} it called Start averaged ${INFO.calls[k][0].toFixed(1)} points and Sit averaged ${INFO.calls[k][1].toFixed(1)}`).join('. ')}. Take any two players at a position: the one with the higher score had the better day ${INFO.right}% of the time. Going by each player’s average over his last six games got ${INFO.plain}% right. So the score helps, but only a little, and any single week can surprise you.`;
@@ -215,7 +225,7 @@ async function ask(text) {
   busy = true;
   try {
     const sample = await Promise.race([aiReady, new Promise(r => setTimeout(r, 6000, null))]);
-    if (!sample) return set('Open questions need Claude, which isn’t available in this view. You can still go stat by stat, compare two players, or type a player’s name.');
+    if (!sample) return set(ASK.on ? await askServer(text, [p, ...names], NFL.named(text), logOf(id).slice(0, -2).filter(m => !m.skip && (m.t === 'me' || m.t === 'say')).slice(-4).map(m => ({ me: m.t === 'me', text: m.text }))) : 'Open questions aren’t switched on yet. You can still go stat by stat, compare two players, or type a player’s name.');
     const turns = logOf(id).slice(0, -1).filter(m => !m.skip && (m.t === 'me' || m.t === 'say')).slice(-7, -1).map(m => ({ role: m.t === 'me' ? 'user' : 'assistant', content: m.text }));
     // Roles must alternate, so neighbours from the same side are joined.
     const chat = [];
@@ -233,19 +243,20 @@ async function askTeam(t, text) {
   busy = true;
   try {
     const sample = await Promise.race([aiReady, new Promise(r => setTimeout(r, 6000, null))]);
-    if (!sample) return set('Open questions need Claude, which isn’t available in this view. Type a player or a team to see the numbers one stat at a time.');
+    if (!sample) return set(ASK.on ? await askServer(text, [...(PLAYERS[t] ? [PLAYERS[t]] : []), ...named(text)], [club, ...NFL.named(text)].filter(Boolean), past.map(([w, c]) => ({ me: w === 'me', text: c }))) : 'Open questions aren’t switched on yet. Type a player or a team to see the numbers one stat at a time.');
     const talk = [...past, ['me', text]].map(([w, c]) => `${w === 'me' ? 'User' : 'You'}: ${c}`).join('\n');
     const r = await sample([{ role: 'user', content: `${brief(named(text), [...new Set([club, ...NFL.named(text)])].filter(Boolean))}\n${TEAMS[t] ? `The user is on the page of the ${NFL.full(t)}.` : t ? `The user is on the season page of ${PLAYERS[t].name}.` : 'The user is on the front page.'}\n\nThe conversation so far:\n${talk}\n\nAnswer the last message.` }], { cache: false, onText: v => set(v.text) });
     set(r.text.trim() || 'I don’t have an answer for that one.');
   } catch (e) { set(e?.code === 'rate_limited' ? 'Too many questions at once. Give it a minute and ask again.' : 'I couldn’t answer that. The player and team pages still work.') } finally { busy = false }
 }
-const factsOf = p => `${p.name} (${p.pos}, ${TEAMS[p.team][0]}, ${fixture(p)}, ${status(p)}${p.actual == null ? '' : `, scored ${p.actual.toFixed(1)}`}${slotOf(p.id) ? ', in the user’s starting lineup' : mine(p.id) ? ', on the user’s bench' : ''}): ${p.stats.map(s => `${s.d.name} ${s.text} (${rankText(s)})`).join('; ')}. Season through ${INFO.scores}: ${NFL.season1(p)}. Advanced: ${DEEP.facts(p)}. Expected ${p.proj.toFixed(1)}, range ${p.low.toFixed(1)} to ${p.high.toFixed(1)}. Score ${p.score}, call: ${callOf(p.score)}.`;
-const brief = (extra, clubs = []) => `You are the analyst on an NFL stats site with a fantasy football section. It covers ${WEEK} of the ${INFO.season} season, with player stats through ${UPTO} and final scores through ${INFO.scores}. Answer football questions as football questions, and bring up fantasy only when the user does. Rules: use only what is below. Never add anything from memory, including other injuries, news, weather or results. If asked about a player or team that isn't below, say to open that page with the search at the top. Explain in plain words for someone who may not know the stat. Lead with the answer. At most 80 words, plain text, no markdown or lists. Scoring is one point per catch. The site's score runs from 0 to 100 with 50 as average; 60 and up means start, under 40 means sit.
+const factsOf = (p, me = true) => `${p.name} (${p.pos}, ${TEAMS[p.team][0]}, ${fixture(p)}, ${status(p)}${p.actual == null ? '' : `, scored ${p.actual.toFixed(1)}`}${!me ? '' : slotOf(p.id) ? ', in the user’s starting lineup' : mine(p.id) ? ', on the user’s bench' : ''}): ${p.stats.map(s => `${s.d.name} ${s.text} (${rankText(s)})`).join('; ')}. Season through ${INFO.scores}: ${NFL.season1(p)}. Advanced: ${DEEP.facts(p)}. Expected ${p.proj.toFixed(1)}, range ${p.low.toFixed(1)} to ${p.high.toFixed(1)}. Score ${p.score}, call: ${callOf(p.score)}.`;
+const MANUAL = `You are the analyst on an NFL stats site with a fantasy football section. It covers ${WEEK} of the ${INFO.season} season, with player stats through ${UPTO} and final scores through ${INFO.scores}. Answer football questions as football questions, and bring up fantasy only when the user does. Rules: use only what is below. Never add anything from memory, including other injuries, news, weather or results. If asked about a player or team that isn't below, say to open that page with the search at the top. Explain in plain words for someone who may not know the stat. Lead with the answer. At most 80 words, plain text, no markdown or lists. Scoring is one point per catch. The site's score runs from 0 to 100 with 50 as average; 60 and up means start, under 40 means sit.`;
+const brief = (extra, clubs = []) => `${MANUAL}
 ${NFL.order()}
 ${NFL.tops()}
 ${clubs.map(NFL.facts).join('\n')}
 ${view === 'player' ? `The user is on the page of ${player().name}.` : ''}
-${[...new Set([...(view === 'player' ? [player()] : []), ...extra, ...MINE.map(i => PLAYERS[i])])].map(factsOf).join('\n')}
+${[...new Set([...(view === 'player' ? [player()] : []), ...extra, ...MINE.map(i => PLAYERS[i])])].map(p => factsOf(p)).join('\n')}
 Top expected scorers by position: ${Object.keys(GROUP).map(k => `${k}: ${READY.filter(p => p.pos === k && p.rank < 9).sort((a, b) => a.rank - b.rank).map(p => `${p.name} ${p.proj.toFixed(1)}`).join(', ')}`).join('. ')}.`;
 
 /* ---------- Pages ---------- */
@@ -516,6 +527,8 @@ function boot(d) {
   if (d && $('#log')) $('#log').scrollTop = 1e6;
   strip();
 }
+// What the server function may tell visitors. tools/smoke.js saves it as js/facts.json.
+window.siteFacts = () => ({ rules: MANUAL, league: `${NFL.order()}\n${NFL.tops()}`, teams: Object.fromEntries(Object.keys(TEAMS).map(t => [t, NFL.facts(t)])), players: Object.fromEntries(ALL.map(p => [p.id, factsOf(p, false)])) });
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ st, typed: $('#q')?.value }));
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
 }

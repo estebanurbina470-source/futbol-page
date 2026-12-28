@@ -26,6 +26,10 @@ const url = 'file://' + path.resolve(process.argv[2] || '.', 'index.html');
     }, days === 0);
     out.forEach(x => bad.add(`${x} (${days} days ahead)`));
   }));
+  if (!bad.size && process.env.FACTS) {
+    const page = await browser.newPage(); await page.route(/^https?:/, r => r.abort()); await page.goto(url);
+    require('fs').writeFileSync(process.env.FACTS, JSON.stringify(await page.evaluate(() => siteFacts()), null, 1) + '\n');
+  }
   await browser.close();
   console.log(bad.size ? [`${bad.size} problems on the pages:`, ...[...bad].slice(0, 20)].join('\n') : 'Every page opens');
   process.exit(bad.size ? 1 : 0);

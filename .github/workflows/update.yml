@@ -35,7 +35,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add js/stats.js js/league.js js/advanced.js index.html
+          git add js/stats.js js/league.js js/advanced.js js/facts.json index.html
           if git diff --cached --quiet; then echo 'Nothing new.'; exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

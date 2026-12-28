@@ -240,7 +240,7 @@ utc = lambda x: datetime.fromisoformat(f'{x.gameday}T{x.gametime}').replace(tzin
 games = [[int(x.week), x.gameday, datetime.fromisoformat(f'{x.gameday}T{x.gametime}').strftime('%-I:%M %p'), utc(x), x.away_team, x.home_team]
          + ([int(x.away_score), int(x.home_score), int(x.overtime), round(float(x.spread_line), 1)] if pd.notna(x.home_score) else []) for x in g.itertuples()]
 out = dict(week=WEEK, show=int(SHOW), season=year, through=datetime.fromisoformat(done.gameday.max()).strftime('%a, %b %-d'), divs=divs, seeds=seeds, stars=stars, plays=plays, leaders=leaders, teams=teams, lines=lines)
-js = f'/* Made by tools/league.py. The {year} season through {out["through"]}. Data: nflverse (CC BY 4.0). Standings and seeds are our own count, using the NFL tiebreakers. */\nconst LEAGUE = {{\n'
+js = f'/* Made by tools/league.py. The {year} season through {out["through"]}. Data: nflverse (CC BY 4.0). Standings and seeds are our own count, with the NFL tiebreakers. */\nconst LEAGUE = {{\n'
 js += ''.join(f'  {json.dumps(k)}: {json.dumps(v)},\n' for k, v in out.items() if k != 'lines') + '  "lines": {\n' + ',\n'.join(f'    {json.dumps(k)}: {json.dumps(v)}' for k, v in lines.items()) + '\n  },\n' + '  "games": [\n' + ',\n'.join('    ' + json.dumps(x) for x in games) + '\n  ]\n};\n'
 open('js/league.js', 'w').write(js)
 print(len(js), 'bytes, week', WEEK, 'through', out['through'])
