@@ -1,4 +1,4 @@
-/* The site. Sections: numbers, shared parts, charts, analyst, pages, live scores, start. */
+/* The site: players, the analyst and the Fantasy section. The league pages are in nfl.js, private leagues in leagues.js. */
 {
 const $ = (s, el = document) => el.querySelector(s);
 const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -63,7 +63,7 @@ const clockOf = g => g.final ? `${g.final}, ${g.day}` : waiting(g) ? 'Score not 
 const rankText = s => `${nth(s.rank)} of ${s.n}`;
 const madeOf = p => p.actual ?? 0;
 
-const st = { logs: {}, step: {}, lineup: { ...LINEUP }, sort: { rankings: ['proj', -1], matchups: ['WR', -1], adv: ['epa', -1] }, versus: {} };
+const st = { logs: {}, step: {}, lineup: { ...LINEUP }, sort: { rankings: ['proj', -1], matchups: ['WR', -1], adv: ['epa', -1], clubs: ['t0', -1] }, versus: {} };
 const slotOf = id => SLOTS.find(s => st.lineup[s.id] === id), mine = id => MINE.includes(id);
 const starters = () => SLOTS.map(s => st.lineup[s.id]);
 // The player on your team who could trade places with this one before kickoff.
@@ -212,17 +212,33 @@ async function ask(text) {
     const turns = logOf(id).slice(0, -1).filter(m => !m.skip && (m.t === 'me' || m.t === 'say')).slice(-7, -1).map(m => ({ role: m.t === 'me' ? 'user' : 'assistant', content: m.text }));
     // Roles must alternate, so neighbours from the same side are joined.
     const chat = [];
-    for (const m of [{ role: 'user', content: brief([...names, ...named(turns.map(x => x.content).join(' '))]) }, ...turns, { role: 'user', content: text }]) chat.at(-1)?.role === m.role ? chat.at(-1).content += '\n\n' + m.content : chat.push(m);
+    for (const m of [{ role: 'user', content: brief([...names, ...named(turns.map(x => x.content).join(' '))], NFL.named(text)) }, ...turns, { role: 'user', content: text }]) chat.at(-1)?.role === m.role ? chat.at(-1).content += '\n\n' + m.content : chat.push(m);
     const r = await sample(chat, { cache: false, onText: v => set(v.text) });
     msg.skip = false; set(r.text.trim() || 'I don’t have an answer for that one.');
   } catch (e) {
     set(e?.code === 'rate_limited' ? 'Too many questions at once. Give it a minute and ask again.' : 'I couldn’t answer that. The stat breakdowns still work.');
   } finally { busy = false }
 }
+// The chat on a team page, and on the front page when t is empty. Same analyst, with the team numbers and results in front of it.
+async function askTeam(t, text) {
+  const log = NFL.logs[t] ??= [], box = () => (t ? view === 'oneteam' && arg === t : view === 'home') ? $('#tlog') : null, put = m => { log.push(m); box()?.insertAdjacentHTML('beforeend', NFL.bubble(m)); return m };
+  put(['me', text]); const past = log.slice(0, -1).slice(-6), msg = put(['say', 'Thinking…']), set = v => { msg[1] = v; const el = box()?.lastElementChild; if (el) el.textContent = v };
+  busy = true;
+  try {
+    const sample = await Promise.race([aiReady, new Promise(r => setTimeout(r, 6000, null))]);
+    if (!sample) return set('Open questions need Claude, which isn’t available in this view. Type a player or a team to see the numbers one stat at a time.');
+    const talk = [...past, ['me', text]].map(([w, c]) => `${w === 'me' ? 'User' : 'You'}: ${c}`).join('\n');
+    const r = await sample([{ role: 'user', content: `${brief(named(text), [...new Set([t, ...NFL.named(text)])].filter(Boolean))}\n${t ? `The user is on the page of the ${NFL.full(t)}.` : 'The user is on the front page.'}\n\nThe conversation so far:\n${talk}\n\nAnswer the last message.` }], { cache: false, onText: v => set(v.text) });
+    set(r.text.trim() || 'I don’t have an answer for that one.');
+  } catch (e) { set(e?.code === 'rate_limited' ? 'Too many questions at once. Give it a minute and ask again.' : 'I couldn’t answer that. The player and team pages still work.') } finally { busy = false }
+}
 const factsOf = p => `${p.name} (${p.pos}, ${TEAMS[p.team][0]}, ${fixture(p)}, ${status(p)}${p.actual == null ? '' : `, scored ${p.actual.toFixed(1)}`}${slotOf(p.id) ? ', in the user’s starting lineup' : mine(p.id) ? ', on the user’s bench' : ''}): ${p.stats.map(s => `${s.d.name} ${s.text} (${rankText(s)})`).join('; ')}. Advanced: ${DEEP.facts(p)}. Expected ${p.proj.toFixed(1)}, range ${p.low.toFixed(1)} to ${p.high.toFixed(1)}. Score ${p.score}, call: ${callOf(p.score)}.`;
-const brief = extra => `You are the analyst on a fantasy football site. It covers ${WEEK} of the ${INFO.season} season, with stats through ${UPTO} and final scores through ${INFO.scores}. Rules: use only what is below. Never add anything from memory, including other injuries, news, weather or results. If asked about a player who isn't below, say to open that player's page with the search at the top. Explain in plain words for someone who may not know the stat. Lead with the answer. At most 80 words, plain text, no markdown or lists. Scoring is one point per catch. The site's score runs from 0 to 100 with 50 as average; 60 and up means start, under 40 means sit.
-The user is on the page of ${player().name}.
-${[...new Set([player(), ...extra, ...MINE.map(i => PLAYERS[i])])].map(factsOf).join('\n')}
+const brief = (extra, clubs = []) => `You are the analyst on an NFL stats site with a fantasy football section. It covers ${WEEK} of the ${INFO.season} season, with player stats through ${UPTO} and final scores through ${INFO.scores}. Answer football questions as football questions, and bring up fantasy only when the user does. Rules: use only what is below. Never add anything from memory, including other injuries, news, weather or results. If asked about a player or team that isn't below, say to open that page with the search at the top. Explain in plain words for someone who may not know the stat. Lead with the answer. At most 80 words, plain text, no markdown or lists. Scoring is one point per catch. The site's score runs from 0 to 100 with 50 as average; 60 and up means start, under 40 means sit.
+${NFL.order()}
+${NFL.tops()}
+${clubs.map(NFL.facts).join('\n')}
+${view === 'player' ? `The user is on the page of ${player().name}.` : ''}
+${[...new Set([...(view === 'player' ? [player()] : []), ...extra, ...MINE.map(i => PLAYERS[i])])].map(factsOf).join('\n')}
 Top expected scorers by position: ${Object.keys(GROUP).map(k => `${k}: ${READY.filter(p => p.pos === k && p.rank < 9).sort((a, b) => a.rank - b.rank).map(p => `${p.name} ${p.proj.toFixed(1)}`).join(', ')}`).join('. ')}.`;
 
 /* ---------- Pages ---------- */
@@ -339,16 +355,7 @@ PAGES.team = () => {
     <h2>Your bench</h2><div class="tier bench"><ol>${MINE.filter(i => !slotOf(i)).map(i => bench(PLAYERS[i])).join('')}</ol></div>
     <p class="note">Players are locked once their game starts. Kicker and defense are not included yet. <a class="more" href="#scores-all">See all scores</a></p></div>`;
 };
-const box = (id, g) => { const on = MINE.concat(RIVALS).map(i => PLAYERS[i]).filter(p => p.game === id), row = (t, i) => `<tr class="${g.final && g.score[i] < g.score[1 - i] ? 'lost' : ''}" style="${team2({ team: t })}"><td class="l"><b>${t}</b>${TEAMS[t][0]}</td><td>${g.score ? `<b class="fig">${g.score[i]}</b>` : ''}</td></tr>`;
-  return `<article class="game" id="g-${id}">${waiting(g) ? '' : `<p>${clockOf(g)}</p>`}<table>${row(g.away, 0)}${row(g.home, 1)}</table>
-    ${on.length ? `<ul>${on.map(p => `<li>${link(p)}<span>${RIVALS.includes(p.id) ? RIVAL : slotOf(p.id) ? 'Your team' : 'Your bench'}</span><b>${p.actual == null ? '' : livePts(p)}</b></li>`).join('')}</ul>` : ''}</article>` };
-PAGES.scores = () => {
-  const list = (t, f) => { const g = Object.entries(GAMES).filter(([, g]) => f(g)); return g.length ? `<h2>${t}</h2><div class="games">${g.map(([id, g]) => box(id, g)).join('')}</div>` : '' };
-  return crumbs(`${WEEK} scores`, `Final scores through ${INFO.scores}. This page does not follow games while they are played.`) + `<div class="w side"><div>${list('Coming up', g => !g.final && !waiting(g))}${list('Final', g => g.final)}${list('Played, score not in yet', waiting)}</div>
-    <aside><h2>Your matchup</h2>${headToHead()}<a class="more" href="#team">Go to my team</a><p class="note">${SOURCE}</p></aside></div>`;
-};
-
-/* Home. Headlines are written from the numbers, so each one can be checked on the player's page. */
+/* Fantasy front page. Headlines are written from the numbers, so each one can be checked on the player's page. */
 function stories(lead) {
   const up = Object.keys(GROUP).flatMap(fresh), used = new Set(), out = [];
   const take = (list, i, head, text) => { const p = list.find(p => !used.has(p.id)); if (p) { used.add(p.id); out.push([p, i, head(p), text(p)]) } };
@@ -364,7 +371,7 @@ function stories(lead) {
   take(by('QB', 1), 1, p => `${last(p)} scores before he throws`, p => `${p.stats[1].text} rushing yards per game, ${rankText(p.stats[1])} quarterbacks. Ten of those are worth as much as 25 passing yards.`);
   return out;
 }
-/* The home page opens on the hardest choice of the week: two players at one position whose expected points and
+/* It opens on the hardest choice of the week: two players at one position whose expected points and
    scores are closest. Once you have set a lineup it is the hardest choice in yours. */
 const CUT = { QB: 12, RB: 24, WR: 24, TE: 12 }, SKIP = ['ashton-jeanty']; // SKIP: never lead with these players.
 const gap = (a, b) => Math.abs(a.proj - b.proj) + Math.abs(a.score - b.score) / 10 + (a.rank + b.rank) / CUT[a.pos] / 4;
@@ -374,7 +381,7 @@ function opener() {
   if (own) return [...own, true];
   return [...close(Object.keys(GROUP).flatMap(k => { const l = fresh(k).filter(p => p.rank <= CUT[k] && lead(p)); return l.flatMap((a, i) => l.slice(i + 1).map(b => [a, b])) })), false];
 }
-PAGES.home = () => {
+PAGES.fantasy = () => {
   const [a, b, own] = opener(), news = stories([a, b]), top = pos => READY.filter(q => q.pos === pos).sort((a, b) => a.rank - b.rank).slice(0, 3), todo = MINE.map(i => PLAYERS[i]).filter(q => !locked(q) && !q.out);
   const lean = b.proj > a.proj ? b : a, far = Math.abs(a.proj - b.proj);
   const card = (q, i) => `<a class="card3" href="#player-${q.id}">${photo(q, 1)}<em>${i + 1}</em><span><b>${last(q)}</b>${q.proj.toFixed(1)} expected</span></a>`;
@@ -406,21 +413,31 @@ function cell(id, g) {
   const side = (t, i) => `<span class="${g.final && g.score[i] < g.score[1 - i] ? 'lost' : ''}"><b>${t}</b>${g.score ? `<b>${g.score[i]}</b>` : ''}</span>`, c = clockOf(g).replace(' ET', '');
   return `<button data-do="game" data-b="${id}" aria-label="${TEAMS[g.away][0]} ${g.score?.[0] ?? ''} at ${TEAMS[g.home][0]} ${g.score?.[1] ?? ''}, ${c}"><em>${c}</em>${side(g.away, 0)}${side(g.home, 1)}</button>`;
 }
-const strip = () => { $('#navpts').textContent = myTotal().toFixed(1); $('#strip').innerHTML = Object.entries(GAMES).sort(([, a], [, b]) => order(a) - order(b) || (a.kick < b.kick ? -1 : 1)).map(([id, g]) => cell(id, g)).join('') };
+const strip = () => { $('#strip').innerHTML = Object.entries(GAMES).sort(([, a], [, b]) => order(a) - order(b) || (a.kick < b.kick ? -1 : 1)).map(([id, g]) => cell(id, g)).join('') };
 
 /* ---------- Routing, search, start ---------- */
 let view = 'home', arg = '';
 // Late in a season, new leagues are for the next one.
 const leagues = makeLeagues({ $, esc, photo, team2, nth, chip, last, calm, GROUP, PLAYERS, SEASON: `Weeks 1 to ${INFO.week - 1} of ${INFO.season}`, store, crumbs, go: h => go(h), draw: () => { if (view === 'leagues') draw() }, show: () => show(), season: INFO.season + (INFO.week > 12 ? 1 : 0) });
 PAGES.leagues = leagues.view;
+const NFL = makeNFL({ $, esc, photo, bust, team2, face, chip, grade, nth, cap, signed, crumbs, grid, st, PLAYERS, SKIP, waiting, credit });
+Object.assign(PAGES, { home: NFL.home, scores: NFL.scores, standings: NFL.standings, stats: NFL.stats, teams: NFL.teams, oneteam: NFL.club });
+// The Fantasy pages share one menu entry and carry their own row of links.
+const FANTASY = [['fantasy', 'Start or sit'], ['rankings', 'Rankings'], ['matchups', 'Matchups'], ['team', 'My team'], ['leagues', 'Leagues']];
+const isFantasy = () => FANTASY.some(([k]) => k === view);
+const fanbar = () => isFantasy() ? `<div class="sub" role="group" aria-label="Fantasy pages"><div class="w"><b>Fantasy</b>${FANTASY.map(([k, t]) => `<a href="#${k}" ${k === view ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div></div>` : '';
 function draw() {
   const typed = $('#q')?.value;
-  $('#page').innerHTML = PAGES[view](arg); $('#page').className = view;
+  $('#page').innerHTML = fanbar() + PAGES[view](arg); $('#page').className = view;
   if (view === 'player') { sync(); if (typed) $('#q').value = typed; $('#log').scrollTop = 1e6 }
 }
 function show() {
   const h = location.hash.slice(1), slug = h.startsWith('player-') && h.slice(7);
-  if (slug && PLAYERS[slug]) { view = 'player'; pid = slug } else if (leagues.owns(h)) view = 'leagues'; else if (h.startsWith('rankings')) { view = 'rankings'; arg = h.slice(9).toUpperCase() } else view = { matchups: 'matchups', team: 'team', 'scores-all': 'scores', about: 'about' }[h] || 'home';
+  if (slug && PLAYERS[slug]) { view = 'player'; pid = slug } else if (leagues.owns(h)) view = 'leagues'; else if (h.startsWith('rankings')) { view = 'rankings'; arg = h.slice(9).toUpperCase() } else {
+    const [a, b] = h.split('-'); arg = '';
+    if (a === 'scores') { view = 'scores'; arg = b } else if (a === 'standings' || a === 'stats') { view = a; arg = b } else if (a === 'team' && TEAMS[b?.toUpperCase()]) { view = 'oneteam'; arg = b.toUpperCase() }
+    else view = { matchups: 'matchups', team: 'team', teams: 'teams', fantasy: 'fantasy', about: 'about' }[h] || 'home';
+  }
   if (view === 'player' && !logOf(pid).length) {
     const p = player();
     logOf(pid).push({ t: 'say', text: p.out ? `${last(p)} is out this week, so don’t start him. Here is how he has played, one stat at a time.` : `${{ Start: 'I lean toward starting', Sit: 'I lean toward sitting', 'Toss-up': 'It’s close on' }[callOf(p.score)]} ${last(p)} ${fixture(p)}. Here is why, one stat at a time.` }, { t: 'stat', i: 0 }); st.step[pid] = 1;
@@ -428,7 +445,8 @@ function show() {
   if ($('#q')) $('#q').value = '';
   if (view === 'leagues') leagues.open(h); else { leagues.leave(); draw() }
   if (view === 'player' && logOf(pid).length < 3) $('#log').scrollTop = 0;
-  for (const a of document.querySelectorAll('nav a')) a.hash.slice(1).split('-')[0] === view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  const tab = isFantasy() ? 'fantasy' : view === 'oneteam' ? 'teams' : view;
+  for (const a of document.querySelectorAll('nav a')) a.hash.slice(1).split('-')[0] === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   scrollTo(0, 0); hush();
 }
 const go = h => { if (location.hash.slice(1) === h) show(); else location.hash = h }, open = id => go('player-' + id);
@@ -436,7 +454,9 @@ const hush = () => { $('#found').hidden = true; $('#find').setAttribute('aria-ex
 function find() {
   const t = plain($('#find').value.trim()); if (!t) return hush();
   const r = ALL.filter(p => plain(`${p.name} ${p.team} ${TEAMS[p.team][0]} ${p.pos}`).includes(t)).sort((a, b) => plain(b.name).includes(t) - plain(a.name).includes(t) || b.proj - a.proj).slice(0, 8);
-  $('#found').innerHTML = r.map(p => `<a role="option" href="#player-${p.id}">${photo(p)}<span>${p.name}<small>${p.pos}, ${TEAMS[p.team][0]}</small></span>${scoreChip(p)}</a>`).join('') || '<p>No ranked player matches.</p>';
+  const clubs = Object.keys(TEAMS).filter(k => plain(`${NFL.full(k)} ${k}`).includes(t)).slice(0, 3);
+  $('#found').innerHTML = clubs.map(k => `<a role="option" href="#team-${k.toLowerCase()}"><span class="club" style="${team2({ team: k })}">${k}</span><span>${NFL.full(k)}<small>Team page</small></span></a>`).join('') + r.map(p => `<a role="option" href="#player-${p.id}">${photo(p)}<span>${p.name}<small>${p.pos}, ${TEAMS[p.team][0]}</small></span>${scoreChip(p)}</a>`).join('');
+  if (!$('#found').innerHTML) $('#found').innerHTML = '<p>No team or ranked player matches.</p>';
   $('#found').hidden = false; $('#find').setAttribute('aria-expanded', true);
 }
 const ACT = { ...leagues.act,
@@ -448,13 +468,17 @@ const ACT = { ...leagues.act,
   sort: b => { const { t, k } = b.dataset, s = st.sort[t], x = $('.scroll').scrollLeft; st.sort[t] = [k, s[0] === k ? -s[1] : ['name', 'opp', 'team', 'faces'].includes(k) ? 1 : -1]; draw(); $('.scroll').scrollLeft = x; $(`[data-t="${t}"][data-k="${k}"]`).focus({ preventScroll: true }) },
   view: b => { st.table = b.dataset.b; draw(); $(`[data-do=view][aria-pressed=true]`).focus({ preventScroll: true }) },
   full: () => { st.full = 1; draw(); document.querySelectorAll('.tier li a')[27]?.focus({ preventScroll: true }) },
-  game: b => { go('scores-all'); if (view !== 'scores') show(); const el = document.getElementById('g-' + b.dataset.b); el?.scrollIntoView({ block: 'center' }); if (!calm) el?.animate([{ background: 'var(--flash)' }, {}], 1600) },
+  game: b => { go('scores-' + +b.dataset.b.split('_')[1]); if (view !== 'scores' || !document.getElementById('g-' + b.dataset.b)) show(); const el = document.getElementById('g-' + b.dataset.b); el?.scrollIntoView({ block: 'center' }); if (!calm) el?.animate([{ background: 'var(--flash)' }, {}], 1600) },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) ACT[b.dataset.do](b); if (!e.target.closest('#search')) hush(); if (e.target.closest('#found a')) { $('#find').value = ''; hush() } });
 document.addEventListener('submit', e => { e.preventDefault(); leagues.submit[e.target.id]?.(e.target);
   if (e.target.id === 'ask') { const q = $('#q'), v = q.value; if (!busy) { q.value = ''; ask(v) } }
-  if (e.target.id === 'askhome') { const v = $('#qh').value.trim(), [p, b] = named(v); if (!v) return $('#qh').focus(); if (b) return ACT.face({ dataset: { a: p.id, b: b.id } }); open(p ? p.id : pid); if (view !== 'player') show(); if (!p || v.split(/\s+/).length > 5) ask(v) }
-  if (e.target.id === 'search') { const a = $('#found a'); if (a) { open(a.hash.slice(8)); $('#find').value = ''; hush() } } });
+  if (e.target.id === 'askhome') { const v = $('#qh').value.trim(), [p, b] = named(v); if (!v) return $('#qh').focus(); const [club] = NFL.named(v);
+    if (club && !p) { go('team-' + club.toLowerCase()); if (view !== 'oneteam') show(); if (v.split(/\s+/).length > 4) askTeam(club, v); return }
+    if (!p && view === 'home') { if (!busy) { $('#qh').value = ''; askTeam('', v) } return }
+    if (b) return ACT.face({ dataset: { a: p.id, b: b.id } }); open(p ? p.id : pid); if (view !== 'player') show(); if (!p || v.split(/\s+/).length > 5) ask(v) }
+  if (e.target.id === 'askteam') { const q = $('#tq'), v = q.value.trim(); if (v && !busy) { q.value = ''; askTeam(e.target.dataset.t, v) } }
+  if (e.target.id === 'search') { const a = $('#found a'); if (a) { go(a.hash.slice(1)); $('#find').value = ''; hush() } } });
 document.addEventListener('input', leagues.input);
 document.addEventListener('change', e => { leagues.change(e); if (e.target.id === 'other') { st.versus[pid] = e.target.value; $('#duel').innerHTML = faceoff(player(), PLAYERS[e.target.value]) } });
 $('#find').addEventListener('input', find);
@@ -466,8 +490,8 @@ addEventListener('hashchange', show);
 function boot(d) {
   $('#brand').innerHTML = `<img src="img/logo.svg" alt="${BRAND.name}">`;
   $('#when').innerHTML = `<b>${WEEK}</b><span>Scores to ${INFO.scores.split(', ')[1].replace(' ', '\u00a0')}</span>`;
-  $('#foot').innerHTML = `<div class="w"><div><img class="mark" src="img/logo.svg" alt="${BRAND.name}"><p>Fantasy football numbers, explained. A prototype, not connected with the NFL or its clubs.</p></div>
-    <div><h2>Players</h2>${['QB', 'RB', 'WR', 'TE'].map(k => `<a href="#rankings-${k.toLowerCase()}">${cap(GROUP[k])}</a>`).join('')}</div><div><h2>This week</h2><a href="#matchups">Matchups</a><a href="#scores-all">Scores</a><a href="#team">My team</a><a href="#leagues">Leagues</a></div><div><h2>About</h2><a href="#about">How the score works</a><a href="https://github.com/nflverse/nflverse-data">nflverse data</a></div><p>${SOURCE}</p></div>`;
+  $('#foot').innerHTML = `<div class="w"><div><img class="mark" src="img/logo.svg" alt="${BRAND.name}"><p>NFL scores, standings and stats, explained one number at a time. A prototype, not connected with the NFL or its clubs.</p></div>
+    <div><h2>NFL</h2><a href="#scores-all">Scores</a><a href="#standings">Standings</a><a href="#stats">Stats</a><a href="#teams">Teams</a></div><div><h2>Fantasy</h2>${FANTASY.map(([k, t]) => `<a href="#${k}">${t}</a>`).join('')}</div><div><h2>About</h2><a href="#about">How the score works</a><a href="https://github.com/nflverse/nflverse-data">nflverse data</a></div><p>Scores, standings and league leaders run through ${INFO.scores}. Player pages and Fantasy use Weeks 1 to ${INFO.week - 1} of ${INFO.season}. ${SOURCE.replace(/^.*?\. /, '')}</p></div>`;
   if (d?.st) Object.assign(st, d.st);
   const saved = store.get('lineup-2026');
   if (saved && SLOTS.every(s => mine(saved[s.id]) && PLAYERS[saved[s.id]].pos === s.pos) && new Set(Object.values(saved)).size === SLOTS.length) st.lineup = saved;

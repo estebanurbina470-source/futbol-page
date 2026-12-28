@@ -16,6 +16,10 @@ fixtures = pd.read_csv(f'{folder}/games.csv', low_memory=False)
 fixtures = fixtures[(fixtures.season == year) & (fixtures.game_type == 'REG')]
 WEEK = int(fixtures[fixtures.home_score.isna()].week.min())  # the first week with a game still to play
 s, b, slate = stats.load(folder, year)
+# Snap counts come out a day or so after the box scores, so this week's points are read from the box scores.
+box = pd.read_csv(f'{folder}/stats_player_week_{year}.csv.gz', low_memory=False)
+box = box[box.week == WEEK].set_index('player_id').fantasy_points_ppr
+counted = set(pd.read_csv(f'{folder}/snap_counts_{year}.csv.gz').game_id)
 assert s.week.max() >= WEEK - 1, 'the stats files are behind the schedule'
 roster = pd.read_csv(f'{folder}/roster_weekly_{year}.csv', low_memory=False)
 roster = roster[roster.week == min(WEEK, roster.week.max())].drop_duplicates('gsis_id').set_index('gsis_id')
@@ -58,13 +62,12 @@ for r in d.sort_values(['pos', 'end'], ascending=[True, False]).itertuples():
     assert len(red) == r.red, (name, len(red), r.red)
     p['red'] = red
     p['outlook'] = r2(r.outlook)
-    wk = s[(s.week == WEEK) & (s.player_id == r.player_id)]
     p['game'] = slate[(slate.week == WEEK) & (slate.team == r.team)].game_id.iloc[0]
-    if len(wk): p['actual'] = r2(wk.ppr.iloc[0])
+    if r.player_id in box.index: p['actual'] = r2(box[r.player_id])
     # Why he won't play, or a warning that he might not.
     status, report = roster.status.get(r.player_id), injury.get(r.player_id)
     done = fixtures.set_index('game_id').home_score.notna()[p['game']]
-    if done: p['out'] = '' if len(wk) else 'Did not play'
+    if done: p['out'] = '' if 'actual' in p else 'Did not play' if p['game'] in counted else 'No stats this week'
     else: p['out'] = {'RES': 'Injured reserve', 'ACT': ''}.get(status, 'Not on the active roster') or ('Out' if report == 'Out' else '')
     if not p['out']: del p['out']
     if not done and 'out' not in p and report in ('Questionable', 'Doubtful'): p['injury'] = report
