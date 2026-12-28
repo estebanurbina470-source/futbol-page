@@ -314,3 +314,9 @@ body:has(.room) :is(#scores, #foot) { display: none } body:has(.room) #top { pos
   .story { padding-block: 22px 36px } .story h1 { font-size: 35px } .story figure .photo { height: 280px } .lines .l { width: 38% } .lines .tl b { font-size: 16px } .lines th, .lines td { padding-inline: 3px } .lines td:last-child { width: 50px; font-size: 32px }
 }
 @media (max-width: 640px) { .boards { grid-template-columns: minmax(0, 1fr); gap: 22px } }
+
+/* Section titles and team letters share the logo's slant. Headlines, names and numbers stay plain. */
+.bar h2, .heads h2, .story h2, .head h1, .rhead h1, .allw > h2, .allw section > h2, .club2 h2, .split h2, .pick > .w h2, .askband h2, .asktop h1, .fan b, .lead1 .tale h2 { font: italic 800 22px/1.15 Kanit, var(--head); letter-spacing: 0; text-transform: uppercase }
+.head h1, .rhead h1, .asktop h1 { font-size: clamp(30px, 3.6vw, 44px) } .lead1 .tale h2 { font-size: 30px }
+.club, .row32 b, .tile > b { font-family: Kanit, var(--head); font-style: italic; font-stretch: normal }
+@media (max-width: 480px) { .asktop h1 { font-size: min(7.6vw, 30px) } }
