@@ -1,6 +1,6 @@
 /* The league side of the site: front page, scores, standings, stats and teams. Data comes from league.js. */
 const makeNFL = kit => {
-  const { $, esc, photo, bust, team2, face, chip, grade, nth, cap, signed, crumbs, grid, st, PLAYERS, SKIP, waiting, credit } = kit;
+  const { $, esc, photo, team2, face, chip, grade, nth, cap, signed, crumbs, grid, st, PLAYERS, SKIP, waiting, credit, last, GROUP, ONE, season, LOG } = kit;
   const L = LEAGUE, T = L.teams, ABBR = Object.keys(T), CONFS = { AFC: 'AFC', NFC: 'NFC' };
   const LONG = { Sun: 'Sunday', Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday' };
   const full = t => `${TEAMS[t][0]} ${T[t].name}`, rec = v => v.slice(0, v[2] ? 3 : 2).join('-'), pct = ([w, l, d]) => (w + d / 2) / (w + l + d || 1);
@@ -27,6 +27,23 @@ const makeNFL = kit => {
     ['Sacks', '', 0, 1, 'How often the defense has brought down the quarterback this season.']];
   const teamStat = (t, i) => { const [name, unit, dp, dir, what] = TS[i], v = T[t].stats[i], better = ABBR.filter(u => dir * T[u].stats[i] > dir * v + 1e-9).length, r = better + 1;
     return { name, what, v, r, pct: 1 - better / 31, g: grade(1 - better / 31), text: (i === 6 ? signed(v) : v.toFixed(dp)) + (unit === '%' ? '%' : ''), unit: unit === '%' ? '' : unit } };
+
+  /* ---------- Season lines, each ranked among players at the position ---------- */
+  // Name, unit, decimals, what it is, and whether the number is part of a word like "yards" in a sentence.
+  const CATCH = [['Receiving yards', '', 0, 'Yards gained on passes he caught.'], ['Catches', '', 0, 'Passes caught.'], ['Receiving touchdowns', '', 0, 'Catches that ended in the end zone.'],
+    ['Targets', '', 0, 'Passes thrown his way, caught or not. It shows how much the offense looks for him.'], ['Catch rate', '%', 0, 'The share of those passes he caught. Short routes make it higher and deep ones lower.'],
+    ['Yards per catch', '', 1, 'How far an average catch goes. A high number points to a deep threat.'], ['Yards after the catch', '', 0, 'What he added with the ball in his hands.'], ['First downs', '', 0, 'Catches that moved the chains.']];
+  const LS = {
+    QB: [['Passing yards', '', 0, 'Yards gained on completed passes. Quarterbacks who throw more get more of them.'], ['Passing touchdowns', '', 0, 'Passes that ended in the end zone.'], ['Interceptions thrown', '', 0, 'Passes caught by the other team. Fewer is better.'],
+      ['Completion rate', '%', 1, 'The share of passes caught by a teammate.'], ['Yards per attempt', '', 1, 'Passing yards for every throw, complete or not. It is one of the best simple measures of a passer.'],
+      ['Passer rating', '', 1, 'One number for completions, yards, touchdowns and interceptions. The scale runs from 0 to 158.3.'], ['Rushing yards', '', 0, 'Yards gained with his legs.'], ['Rushing touchdowns', '', 0, 'Touchdowns he ran in himself.']],
+    RB: [['Rushing yards', '', 0, 'Yards gained on the ground.'], ['Rushing touchdowns', '', 0, 'Runs that ended in the end zone.'], ['Carries', '', 0, 'How often they hand him the ball.'], ['Yards per carry', '', 1, 'How far an average run goes. Around 4.3 is normal for a back.'],
+      ['First downs', '', 0, 'Runs that moved the chains.'], ['Catches', '', 0, 'Passes caught out of the backfield.'], ['Receiving yards', '', 0, 'Yards gained on those catches.'], ['Fumbles lost', '', 0, 'Fumbles the other team recovered. Fewer is better.']],
+    WR: CATCH, TE: CATCH };
+  const CAP = { QB: 32, RB: 48, WR: 64, TE: 32 }; // how many players at a position count as regulars
+  const lineStat = (p, i) => { const [name, unit, dp, what] = LS[p.pos][i], [v, rank, size] = L.lines[p.id][1][i], n = size || CAP[p.pos], q = rank ? Math.max(0, 1 - (rank - 1) / (n - 1)) : 0;
+    return { name, what, v, r: rank, n: size, pct: q, g: rank ? grade(q) : 3, text: (dp ? v.toFixed(dp) : Math.round(v).toLocaleString('en-US')) + unit, unit: '',
+      place: rank ? `${nth(rank)} ${size ? `of the ${size} ${GROUP[p.pos]} with enough plays to rank` : `among ${GROUP[p.pos]}`}` : 'Not enough plays to rank' } };
 
   /* ---------- Headlines written from the result ---------- */
   const run = t => { const [k, n] = [T[t].run[0], +T[t].run.slice(1)]; return { k, n } }, NUM = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'], word = n => NUM[n] || n;
@@ -124,12 +141,41 @@ const makeNFL = kit => {
         <div class="name"><p>${x.div}</p><h1>${full(t)}</h1><p>${rec(x.rec)}, ${spot(t)}</p></div>
         <div class="call"><h2>${nth(seed(t))} <a href="#standings-playoffs">${conf(t)} order</a></h2><p>${seed(t) < 8 ? 'In the playoffs if the season ended today.' : 'Outside the seven playoff spots today.'} They ${+x.run.slice(1) === 1 ? '' : 'have '}${{ W: 'won', L: 'lost', T: 'tied' }[x.run[0]]} ${+x.run.slice(1) === 1 ? 'their last game' : `${word(+x.run.slice(1))} in a row`}.</p></div></div>
       <div class="facts"><dl class="w">${[[rec(x.home), 'At home'], [rec(x.away), 'Away'], [x.pf, 'Points for'], [x.pa, 'Points against']].map(([v, k]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div></div>
-    <div class="w club2"><section><div class="bar"><h2>${x.name}, one stat at a time</h2></div><ol class="eight">${TS.map((_, i) => { const s = teamStat(t, i); return `<li><div><h3>${s.name}</h3><p>${s.what}</p></div><strong>${s.text}${s.unit ? `<small>${s.unit}</small>` : ''}</strong>${chip(s.g, nth(s.r), `${nth(s.r)} of 32`)}<div class="meter g-${s.g}"><i style="width:${4 + 96 * s.pct}%"></i></div></li>` }).join('')}</ol>
-        <div class="tchat"><h2>Ask about the ${x.name}</h2><div id="tlog" role="log">${(logs[t] || []).map(bubble).join('')}</div><form id="askteam" data-t="${t}"><label class="vh" for="tq">Ask about the ${x.name}</label><input id="tq" autocomplete="off" maxlength="300" placeholder="How good is the defense?"><button class="btn dark">Ask</button></form></div></section>
+    <div class="w club2"><section><div class="bar"><h2>${x.name}, one stat at a time</h2></div>${eight(TS.map((_, i) => teamStat(t, i)))}
+        ${chat(t, `the ${x.name}`, 'How good is the defense?')}</section>
       <section><div class="bar"><h2>Season</h2></div><ol class="sched">${mine.map(line).join('')}</ol></section></div>
     ${squad.length ? `<div class="band"><div class="w"><div class="bar"><h2>Players</h2></div><div class="squad">${squad.map(q => `<a href="#player-${q.id}">${photo(q)}<span>${q.name}<small>${q.pos}${q.out ? `, ${q.out.toLowerCase()}` : ''}</small></span></a>`).join('')}</div></div></div>` : ''}<div class="w">${credit(p)}</div>`;
   };
-  const bubble = ([who, text]) => `<div class="${who}">${esc(text)}</div>`;
+  const bubble = ([who, text]) => who === 'fact' ? `<div class="fact">${explain(...text)}</div>` : `<div class="${who}">${esc(text)}</div>`;
+
+  /* ---------- Player page: the season first. The fantasy call has its own tab. ---------- */
+  const eight = l => `<ol class="eight">${l.map(s => `<li><div><h3>${s.name}</h3><p>${s.what}</p></div><strong>${s.text}${s.unit ? `<small>${s.unit}</small>` : ''}</strong>${s.r ? chip(s.g, nth(s.r), s.place || `${nth(s.r)} of 32`) : '<span class="g g3" title="Not enough plays to rank">–</span>'}<div class="meter g-${s.g}"><i style="width:${s.r ? 4 + 96 * s.pct : 0}%"></i></div></li>`).join('')}</ol>`;
+  // The chat walks through the same stats one at a time. A key is a team or a player id.
+  const steps = {}, subject = k => T[k] ? { n: TS.length, at: i => teamStat(k, i), who: `The ${T[k].name}`, place: s => `${nth(s.r)} of 32 teams` } : { n: 8, at: i => lineStat(PLAYERS[k], i), who: last(PLAYERS[k]), place: s => s.place };
+  const VERDICT = ['', 'That is among the best.', 'That is a good number.', 'That is about average.', 'That is below average.', 'That is among the lowest.'];
+  const explain = (k, i) => { const u = subject(k), s = u.at(i); return `<header><h3>${s.name}</h3><b>${s.text}</b>${s.r ? chip(s.g, nth(s.r)) : ''}</header><div class="meter g-${s.g}"><i style="width:${s.r ? 4 + 96 * s.pct : 0}%"></i></div><p>${s.what}</p><p>${cap(u.place(s))}.${s.r ? ` ${VERDICT[s.g]}` : ''}</p>` };
+  const chips = k => { const u = subject(k), i = steps[k] || 0, p = PLAYERS[k]; return `${i < u.n ? `<button class="btn dark" data-do="fact" data-b="${k}">${i ? 'Next: ' : 'Start with '}${u.at(i).name.toLowerCase()}</button>` : ''}${p ? `<a class="btn" href="#player-${k}/fantasy">Should I start him?</a>` : ''}` };
+  const stepOn = k => { const i = steps[k] || 0; if (i >= subject(k).n) return null; steps[k] = i + 1; const m = ['fact', [k, i]]; (logs[k] ??= []).push(m); return m };
+  const chat = (k, who, hint) => `<div class="tchat"><h2>Ask about ${who}</h2><p class="how">One number at a time, or ask your own question.</p><div id="tlog" role="log">${(logs[k] || []).map(bubble).join('')}</div><div id="steps" class="row">${chips(k)}</div><form id="askteam" data-t="${k}"><label class="vh" for="tq">Ask about ${who}</label><input id="tq" autocomplete="off" maxlength="300" placeholder="${hint}"><button class="btn dark">Ask</button></form></div>`;
+  const rows = p => { const x = L.lines[p.id][2]; return [...p.log.map(g => g.slice(0, -1)), ...(x ? [x] : [])] };
+  const glog = p => `<div class="scroll"><table class="t log"><thead><tr>${LOG[p.pos === 'QB' ? 'QB' : 'x'].slice(0, -1).map((h, i) => `<th scope="col" class="${i === 1 ? 'l' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${rows(p).reverse().map(g => `<tr>${g.map((v, i) => `<td class="${i === 1 ? 'l' : ''}">${v ?? '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const tabs = (p, on) => `<div class="ptabs"><div class="w" role="group" aria-label="${p.name}">${[['season', 'Season'], ['fantasy', 'Fantasy']].map(([k, t]) => `<a href="#player-${p.id}/${k}" ${k === on ? 'aria-current="true"' : ''}>${t}</a>`).join('')}</div></div>`;
+  const FOUR = { QB: [1, 2, 4, 5], RB: [1, 3, 5, 6], WR: [1, 2, 3, 5], TE: [1, 2, 3, 5] }; // the numbers in the strip under the name
+  function profile(p) {
+    const [games, , wk, did] = L.lines[p.id], S = LS[p.pos].map((_, i) => lineStat(p, i)), t = p.team, top = S[0], g = ALLG.filter(g => g.away === t || g.home === t), next = g.find(x => !x.final && !waiting(x)), now = g.find(x => x.week === L.week && x.final);
+    const opp = x => `${x.home === t ? 'vs' : 'at'} ${T[x.home === t ? x.away : x.home].name}`;
+    const idx = p.pos === 'QB' || p.pos === 'RB' ? 4 : 7, r = rows(p);
+    return `<div class="hero" style="${team2(p)}"><div class="w"><em aria-hidden="true">${p.num}</em><div class="pic">${photo(p, 1)}</div>
+        <div class="name"><p>${ONE[p.pos]}, number ${p.num}</p><h1>${p.name}</h1><p><a href="#team-${t.toLowerCase()}">${full(t)}</a>${p.out && !/stats|play/.test(p.out) ? `, ${p.out.toLowerCase()}` : p.injury ? `, ${p.injury.toLowerCase()} this week` : ''}</p></div>
+        <div class="call"><h2>${top.text} <a href="#stats">${top.r && top.r < 100 ? `${nth(top.r)} among ${GROUP[p.pos]}` : ''}</a></h2><p><b>${top.name} in ${games} games</b></p>
+          ${now ? `<p>${did && !/ 0 (yards|passes)$/.test(did) ? `In Week ${L.week} he ${did}` : wk ? `He played in Week ${L.week}` : `He has no stats from Week ${L.week}`}. The ${T[t].name} ${headResult(now, t)}.</p>` : ''}${next ? `<p>Next: ${opp(next)}, ${next.day}, ${next.short}.</p>` : ''}</div></div>
+      <div class="facts"><dl class="w">${FOUR[p.pos].map(i => S[i]).map(s => `<div><dt>${s.name.replace(' thrown', '')}</dt><dd>${s.text}</dd></div>`).join('')}</dl></div></div>${tabs(p, 'season')}
+    <div class="w club2"><section><div class="bar"><h2>The season in numbers</h2></div>${eight(S)}<p class="note">Through ${L.through}. Ranks are among all ${GROUP[p.pos]}. Averages and rates rank only players with enough plays.</p></section>
+      <section>${chat(p.id, last(p), 'What is he best at?')}</section></div>
+    <div class="band"><div class="w"><div class="bar"><h2>${p.pos === 'QB' ? 'Passing' : p.pos === 'RB' ? 'Rushing' : 'Receiving'} yards by week</h2></div>${season(p, r.map(x => [x[0], x[1], x[idx]]), 0)}<div class="bar"><h2>Game log</h2></div>${glog(p)}${credit(p)}</div></div>`;
+  }
+  const headResult = (g, t) => { const h = g.home === t, us = g.score[h ? 1 : 0], them = g.score[h ? 0 : 1], o = T[h ? g.away : g.home].name; return `${us > them ? 'beat' : us < them ? 'lost to' : 'tied'} the ${o}, ${nb(us > them ? `${us}-${them}` : `${them}-${us}`)}` };
+  const season1 = p => `${L.lines[p.id][0]} games, ${LS[p.pos].map((_, i) => { const x = lineStat(p, i); return `${x.name} ${x.text}${x.r ? ` (${x.place})` : ''}` }).join('; ')}`;
 
   /* ---------- What the analyst knows about teams ---------- */
   const facts = t => `${full(t)}: ${rec(T[t].rec)}, ${spot(t)}, ${nth(seed(t))} in the ${conf(t)}, streak ${T[t].run}. ${TS.map((s, i) => { const x = teamStat(t, i); return `${s[0]} ${x.text} (${nth(x.r)} of 32)` }).join('; ')}. Results: ${ALLG.filter(g => g.score && (g.away === t || g.home === t)).map(g => { const h = g.home === t; return `week ${g.week} ${h ? 'vs' : 'at'} ${T[h ? g.away : g.home].name} ${g.score[h ? 1 : 0]}-${g.score[h ? 0 : 1]}` }).join(', ')}. Next: ${ALLG.filter(g => !g.score && (g.away === t || g.home === t)).map(g => `week ${g.week} ${g.home === t ? 'vs' : 'at'} ${T[g.home === t ? g.away : g.home].name}, ${g.day} ${g.short}`).join(', ')}.`;
@@ -138,5 +184,5 @@ const makeNFL = kit => {
   // Nicknames always count. A city counts when only one team plays there.
   const named = text => { const t = text.toLowerCase(), has = w => new RegExp(`(^|[^a-z0-9])${w.toLowerCase()}($|[^a-z0-9])`).test(t);
     return ABBR.filter(k => has(T[k].name) || has(T[k].name.replace(/s$/, '')) && !['jet', 'bill', 'brown', 'saint', 'chief', 'ram', 'bear', 'lion', 'giant', 'titan', 'bronco'].includes(T[k].name.toLowerCase().replace(/s$/, '')) || has(TEAMS[k][0]) && ABBR.filter(u => TEAMS[u][0] === TEAMS[k][0]).length === 1) };
-  return { home, scores, standings, stats, teams, club, facts, order, tops, named, logs, bubble, full, name: t => T[t].name, through: L.through };
+  return { profile, tabs, chips, stepOn, season1, home, scores, standings, stats, teams, club, facts, order, tops, named, logs, bubble, full, name: t => T[t].name, through: L.through };
 };

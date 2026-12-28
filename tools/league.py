@@ -22,7 +22,7 @@ CLUBS = {
     'NFC West': {'ARI': 'Cardinals', 'LA': 'Rams', 'SEA': 'Seahawks', 'SF': '49ers'}}
 DIV = {t: d for d, c in CLUBS.items() for t in c}
 slug = lambda n: ''.join(c for c in n.lower().replace(' ', '-') if c.isalnum() or c == '-')
-pages = set(re.findall(r'^  "([^"]+)": \{"name"', open('js/stats.js').read(), re.M))
+pages = {k: json.loads(v) for k, v in re.findall(r'^  "([^"]+)": (\{"name".*?\}),?$', open('js/stats.js').read(), re.M)}
 
 g = pd.read_csv(f'{folder}/games.csv', low_memory=False)
 g = g[(g.season == year) & (g.game_type == 'REG')].sort_values(['week', 'gameday', 'gametime'])
@@ -144,13 +144,13 @@ s = pd.read_csv(f'{folder}/stats_player_week_{year}.csv.gz', low_memory=False)
 s = s[(s.season_type == 'REG') & s.game_id.isin(done.game_id)].sort_values('week')
 who = s.groupby('player_id').agg(name=('player_display_name', 'last'), pos=('position', 'last'), team=('team', 'last'))
 num = lambda v: int(v) if float(v).is_integer() else round(float(v), 1)
-tag = lambda n: slug(n) if slug(n) in pages else ''
+tag = lambda n, pos: slug(n) if pages.get(slug(n), {}).get('pos') == pos else ''  # two players can share a name
 BOARDS = dict(passing_yards='Passing yards', passing_tds='Passing touchdowns', rushing_yards='Rushing yards', rushing_tds='Rushing touchdowns', receiving_yards='Receiving yards',
               receptions='Catches', receiving_tds='Receiving touchdowns', def_sacks='Sacks', def_interceptions='Interceptions caught', fg_made='Field goals made')
 leaders = []
 for k, title in BOARDS.items():
     v = s.groupby('player_id')[k].sum().sort_values(ascending=False, kind='stable').head(10)
-    leaders.append([title, [[who.name[i], who.pos[i], who.team[i], num(x), tag(who.name[i])] for i, x in v.items()]])
+    leaders.append([title, [[who.name[i], who.pos[i], who.team[i], num(x), tag(who.name[i], who.pos[i])] for i, x in v.items()]])
 
 w = s[s.week == WEEK]
 plural = lambda n, x: (('an ' if x[0] in 'aeiou' else 'a ') if n == 1 else f'{num(n)} ') + x + ('' if n == 1 else 'es' if x == 'pass' else 's')
@@ -175,7 +175,45 @@ for gid, v in w[w.position.isin(['QB', 'RB', 'WR', 'TE'])].groupby('game_id'):
     x = done.set_index('game_id').loc[gid]
     win = x.home_team if x.home_score >= x.away_score else x.away_team
     m = v[v.team == win].nlargest(1, 'fantasy_points_ppr')
-    stars[gid] = [[r.player_display_name, r.position, r.team, tag(r.player_display_name), line(r)] for r in m.itertuples()]
+    stars[gid] = [[r.player_display_name, r.position, r.team, tag(r.player_display_name, r.position), line(r)] for r in m.itertuples()]
+
+# ---------- Season lines for everyone with a player page, each number ranked at the position
+def rating(t):
+    a = t.attempts
+    part = [(t.completions / a - .3) * 5, (t.passing_yards / a - 3) * .25, t.passing_tds / a * 20, 2.375 - t.passing_interceptions / a * 25]
+    return sum(x.clip(0, 2.375) for x in part) / 6 * 100
+
+
+tot = s.groupby('player_id').sum(numeric_only=True)
+tot['games'] = s.groupby('player_id').game_id.nunique()
+tot['pos'], tot['rate'] = who.pos, rating(tot)
+team_games = max(n.values())
+# name: (value, lower is better, the least work needed to be ranked on it)
+throws, runs, hands = tot.attempts >= 14 * team_games, tot.carries >= 6.25 * team_games, tot.receptions >= 1.875 * team_games
+LINES = {
+    'QB': [(tot.passing_yards, 0, None), (tot.passing_tds, 0, None), (tot.passing_interceptions, 1, throws), (100 * tot.completions / tot.attempts, 0, throws), (tot.passing_yards / tot.attempts, 0, throws), (tot.rate, 0, throws), (tot.rushing_yards, 0, None), (tot.rushing_tds, 0, None)],
+    'RB': [(tot.rushing_yards, 0, None), (tot.rushing_tds, 0, None), (tot.carries, 0, None), (tot.rushing_yards / tot.carries, 0, runs), (tot.rushing_first_downs, 0, None), (tot.receptions, 0, None), (tot.receiving_yards, 0, None), (tot.fumbles_lost_total, 1, runs)],
+    'WR': [(tot.receiving_yards, 0, None), (tot.receptions, 0, None), (tot.receiving_tds, 0, None), (tot.targets, 0, None), (100 * tot.receptions / tot.targets, 0, hands), (tot.receiving_yards / tot.receptions, 0, hands), (tot.receiving_yards_after_catch, 0, None), (tot.receiving_first_downs, 0, None)]}
+LINES['TE'] = LINES['WR']
+lines = {}
+for pos in LINES:
+    cols = []
+    for v, low, enough in LINES[pos]:
+        v = v[tot.pos == pos].round(4)
+        v2 = v[enough[v.index]] if enough is not None else v
+        cols.append((v, v2.rank(ascending=bool(low), method='min'), len(v2) if enough is not None else 0))
+    for i in tot.index[tot.pos == pos]:
+        k = tag(who.name[i], pos)
+        if not k: continue
+        x = w[w.player_id == i]
+        assert k not in lines, k
+        lines[k] = [int(tot.games[i]), [[0 if pd.isna(v.get(i)) else round(float(v[i]), 2), int(rk.get(i, 0)), size] for v, rk, size in cols]]
+        for q in x.itertuples():  # this week's game, in the columns of the game log
+            opp = ('at ' if q.game_id.endswith('_' + q.opponent_team) else 'vs ') + q.opponent_team
+            got = [q.completions, q.attempts, q.passing_yards, q.passing_tds, q.passing_interceptions, q.rushing_yards, q.rushing_tds] if pos == 'QB' else [None, q.carries, q.rushing_yards, q.targets, q.receptions, q.receiving_yards, q.rushing_tds + q.receiving_tds]
+            lines[k].append([WEEK, opp] + [None if v is None else int(v) for v in got])
+            lines[k].append(line(q))
+assert set(lines) == set(pages), set(pages) ^ set(lines)
 
 # ---------- The plays that moved a team's chance of winning the most, one from each game
 full = who.name.to_dict()
@@ -193,13 +231,13 @@ for r in q.head(6).itertuples():
         name, text = r.rusher_player_id, f'{full.get(r.rusher_player_id, r.rusher_player_name)} ran {y} yards{end}'
     else: continue
     nm = full.get(name, '')
-    plays.append([r.posteam, r.defteam, text, 'overtime' if r.qtr > 4 else f'{["first", "second", "third", "fourth"][int(r.qtr) - 1]} quarter, {r.time.lstrip("0") if r.time[:2] != "00" else r.time[1:]} left', round(100 * float(r.wpa)), tag(nm), round(100 * float(r.wp))])
+    plays.append([r.posteam, r.defteam, text, 'overtime' if r.qtr > 4 else f'{["first", "second", "third", "fourth"][int(r.qtr) - 1]} quarter, {r.time.lstrip("0") if r.time[:2] != "00" else r.time[1:]} left', round(100 * float(r.wpa)), tag(nm, who.pos.get(name)), round(100 * float(r.wp))])
 
 utc = lambda x: datetime.fromisoformat(f'{x.gameday}T{x.gametime}').replace(tzinfo=ZoneInfo('America/New_York')).astimezone(ZoneInfo('UTC')).strftime('%Y-%m-%dT%H:%MZ')
 games = [[int(x.week), x.gameday, datetime.fromisoformat(f'{x.gameday}T{x.gametime}').strftime('%-I:%M %p'), utc(x), x.away_team, x.home_team]
          + ([int(x.away_score), int(x.home_score), int(x.overtime), round(float(x.spread_line), 1)] if pd.notna(x.home_score) else []) for x in g.itertuples()]
-out = dict(week=WEEK, season=year, through=datetime.fromisoformat(done.gameday.max()).strftime('%a, %b %-d'), divs=divs, seeds=seeds, stars=stars, plays=plays, leaders=leaders, teams=teams)
+out = dict(week=WEEK, season=year, through=datetime.fromisoformat(done.gameday.max()).strftime('%a, %b %-d'), divs=divs, seeds=seeds, stars=stars, plays=plays, leaders=leaders, teams=teams, lines=lines)
 js = f'/* Made by tools/league.py. The {year} season through {out["through"]}. Data: nflverse (CC BY 4.0). Standings and seeds are our own count, using the NFL tiebreakers. */\nconst LEAGUE = {{\n'
-js += ''.join(f'  {json.dumps(k)}: {json.dumps(v)},\n' for k, v in out.items()) + '  "games": [\n' + ',\n'.join('    ' + json.dumps(x) for x in games) + '\n  ]\n};\n'
+js += ''.join(f'  {json.dumps(k)}: {json.dumps(v)},\n' for k, v in out.items() if k != 'lines') + '  "lines": {\n' + ',\n'.join(f'    {json.dumps(k)}: {json.dumps(v)}' for k, v in lines.items()) + '\n  },\n' + '  "games": [\n' + ',\n'.join('    ' + json.dumps(x) for x in games) + '\n  ]\n};\n'
 open('js/league.js', 'w').write(js)
 print(len(js), 'bytes, week', WEEK, 'through', out['through'])
