@@ -1,0 +1,46 @@
+# Refreshes the scores, standings and stats every morning. The new data goes online only if every check in tools/update.sh passes.
+name: Morning update
+on:
+  schedule:  # 5:23, 8:23 and 11:23 in the morning in New York in winter. The later runs pick up files that came out late.
+    - cron: '23 10,13,16 * * *'
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-3fpy79]
+    paths: [.github/workflows/update.yml, tools/**]
+permissions:
+  contents: write
+  pages: write
+concurrency: morning-update
+env:
+  SITE: claude/project-thread-3fpy79  # the branch the public site is built from
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SITE }}
+      - name: Tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py"
+          "$RUNNER_TEMP/py/bin/pip" install -q pandas==3.0.5 numpy==2.5.3
+          echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH"
+          npm install --silent --no-save --no-package-lock --ignore-scripts playwright-core@1.66.1
+      - name: Download, build and check
+        run: sh tools/update.sh
+        env:
+          CHROME_CHANNEL: chrome
+      - name: Put it online if anything changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add js/stats.js js/league.js js/advanced.js js/facts.json index.html
+          if git diff --cached --quiet; then echo 'Nothing new.'; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -qm "Morning update: $(grep -o '"scores": "[^"]*"' js/stats.js | cut -d'"' -f4)"
+          git pull -q --rebase origin "$SITE"
+          git push -q origin "HEAD:$SITE"
+          # GitHub does not rebuild the site by itself for a commit made by a workflow.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

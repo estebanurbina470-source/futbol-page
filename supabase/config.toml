@@ -1,0 +1,3 @@
+# Visitors don't sign in to ask, so the function checks callers itself.
+[functions.ask]
+verify_jwt = false
