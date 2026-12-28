@@ -80,13 +80,15 @@ const link = (p, text = p.name) => `<a href="#player-${p.id}">${text}</a>`;
 // Near-black clubs light the stage with their second colour instead.
 const dull = h => Math.max(...[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))) < 60;
 const team2 = p => { const [, c, t] = TEAMS[p.team]; return `--c:${c};--t:${t};--glow:${dull(c) ? `color-mix(in oklab, ${t}, #0d1013 42%)` : c}` };
-const credit = p => { const f = PHOTOS[p.id]; return f ? `<p class="by"><a href="${f.page}">Photo: ${f.by}, ${f.license}${f.whole ? '' : ', background removed'}</a></p>` : '' };
+const credit = p => { if (mug(p)) return ''; const f = PHOTOS[p.id]; return f ? `<p class="by"><a href="${f.page}">Photo: ${f.by}, ${f.license}${f.whole ? '' : ', background removed'}</a></p>` : '' };
 const long = n => n.length > 9 ? 'textLength="62" lengthAdjust="spacingAndGlyphs"' : '';
 const bust = (p, big) => `<span class="photo bust ${big ? 'big' : ''}" style="${team2(p)}" aria-hidden="true"><svg viewBox="0 0 120 140" preserveAspectRatio="xMidYMin slice"><path class="cloth" d="M42 20c9 7 27 7 36 0l22 9c11 5 16 19 18 45l-20 6v60H22V80L2 74c2-26 7-40 18-45z"/><path class="trim" d="M42 20c9 7 27 7 36 0M3.500 66l19 6M116.500 66l-19 6"/>${big ? `<text class="jname" x="60" y="50" ${long(last(p))}>${last(p)}</text>` : ''}<text class="jno" x="59" y="${big ? 108 : 104}">${p.num || p.team}</text></svg></span>`;
 // Fit to show very large: a sharp photo with the face open.
-const face = p => PHOTOS[p.id] && !PHOTOS[p.id].soft && !PHOTOS[p.id].helmet;
+const face = p => mug(p) || PHOTOS[p.id] && !PHOTOS[p.id].soft && !PHOTOS[p.id].helmet;
 const SPOT = Object.fromEntries(Object.keys(PHOTOS).map((id, i) => [id, i]));
-const photo = (p, big) => { const n = SPOT[p.id]; if (n == null) return bust(p, big);
+const photo = (p, big) => { const own = mug(p);
+  if (own) return `<span class="photo mug ${big ? 'big' : ''}" style="${team2(p)}" ${big ? `role="img" aria-label="${p.name}"` : 'aria-hidden="true"'}><img src="${own}" alt="" ${big ? '' : 'loading="lazy"'}></span>`;
+  const n = SPOT[p.id]; if (n == null) return bust(p, big);
   // Sheets are cut with an SVG window 48 by 56 units, so one download serves many players.
   const per = big ? 12 : 12 * Math.ceil(Object.keys(SPOT).length / 12), across = big ? 4 : 12, k = n % per, rows = big ? Math.ceil(Math.min(12, Object.keys(SPOT).length - n + k) / 4) : per / 12;
   return `<span class="photo ${big ? 'big' : ''} ${PHOTOS[p.id].whole ? 'whole' : ''}" style="${team2(p)}" ${big ? `role="img" aria-label="${p.name}"` : 'aria-hidden="true"'}><svg viewBox="0 0 48 56" preserveAspectRatio="xMidYMin slice"><image href="img/players/${big ? Math.floor(n / 12) + 1 : 'small'}.webp" x="${-48 * (k % across)}" y="${-56 * Math.floor(k / across)}" width="${48 * across}" height="${56 * rows}" preserveAspectRatio="none"/></svg></span>` };
@@ -289,7 +291,7 @@ PAGES.player = () => {
   const p = player(), s = slotOf(p.id), r = rivalFor(p), c = playing(p);
   const rival = PLAYERS[st.versus[pid]] || r || READY.filter(q => q.pos === p.pos && q !== p).sort((a, b) => Math.abs(a.proj - p.proj) - Math.abs(b.proj - p.proj))[0];
   const facts = [[p.ppg.toFixed(1), 'Points per game'], [avg(p.form).toFixed(1), `Last ${p.form.length} games`], !p.out && [p.pos + p.rank, `${WEEK} rank`], p.actual != null && [p.actual.toFixed(1), `${WEEK} points`]].filter(Boolean);
-  return `<div class="hero" style="${team2(p)}"><div class="w"><em aria-hidden="true">${p.score}</em><div class="pic">${photo(p, 1)}</div>
+  return `<div class="hero" style="${team2(p)}"><div class="w"><em aria-hidden="true">${OFFICIAL ? crestOf(p.team) : p.score}</em><div class="pic">${photo(p, 1)}</div>
     <div class="name"><p>${ONE[p.pos]}, ${TEAMS[p.team][0]}${mine(p.id) ? s ? ' <b>In your lineup</b>' : ' <b>On your bench</b>' : ''}</p><h1>${p.name}</h1><p>${cap(fixture(p))}, ${status(p)}</p></div>
     <div class="call"><h2>${c} <a href="#about">${BRAND.score}</a></h2>${route(p)}
       <div class="exp"><p><b>${p.proj.toFixed(1)}</b> expected points${p.out ? ' if he played' : ''}</p>${range(p)}</div></div></div>
@@ -349,7 +351,7 @@ PAGES.matchups = () => {
   const cols = [['team', 'Defense', t => TEAMS[t][0] + t, t => `<span class="def" style="${team2({ team: t })}"><b>${TEAMS[t][0]}</b><small>${OPP[t]}<span class="et">, ${clockOf(gameFor(t))}</span></small></span>`, 'l'],
     ...all.map(k => [k, k, t => ALLOWED[k][t], t => { const e = easy(t, k); return chip(grade(e.pct), e.v.toFixed(1), `${nth(e.r)} easiest of 32`) }])];
   // The easiest matchup leads; among equals, a player we have a photo of.
-  const lead = k => { const l = best(k); return l.find(p => soft(p).r === soft(l[0]).r && PHOTOS[p.id]) || l[0] };
+  const lead = k => { const l = best(k); return l.find(p => soft(p).r === soft(l[0]).r && (mug(p) || PHOTOS[p.id])) || l[0] };
   const more = k => best(k).filter(p => p !== lead(k) && soft(p).r <= 16).slice(0, 3);
   const tile = p => `<a class="pod" href="#player-${p.id}" style="${team2(p)}"><em aria-hidden="true">${p.pos}</em>${photo(p, 1)}<span class="who2"><b>${last(p)}</b>${p.pos}, ${p.team} ${versus(p)}<br>${when(p)}</span><span class="pts"><b>${nth(soft(p).r)}</b>easiest</span></a>`;
   return crumbs('Matchups', 'The best matchup left at each position, by how easy the defense has been over its last six games.') +
@@ -419,7 +421,7 @@ PAGES.fantasy = () => {
   <div class="w two"><div class="bar"><h2>Good matchups this week</h2><a class="more" href="#matchups">See all</a></div><div class="soft">${['QB', 'RB', 'WR', 'TE'].map(k => best(k)[0]).map(q => `<a href="#player-${q.id}">${photo(q, 1)}<span><b>${q.name}</b>${versus(q)}, ${status(q)}<small>${TEAMS[foe(q)][0]} allows ${soft(q).v.toFixed(1)} a game to ${GROUP[q.pos]}, ${nth(soft(q).r)} easiest of 32</small></span></a>`).join('')}</div></div>`;
 };
 PAGES.about = () => crumbs('How the score works', `The ${BRAND.score} is our own calculation, from 0 to 100.`) + `<div class="w prose"><p>${RULES.replace('\n\n', '</p><p>')}</p><h2>The six stats and what they can add or take away</h2><div class="scroll"><table class="t"><thead><tr><th class="l">Position</th><th class="l">Stats, with the most points each can move the score</th></tr></thead>${Object.keys(GROUP).map(k => `<tr><td class="l">${ONE[k]}</td><td class="l wrap">${STATS[k].map((d, i) => `${d.name} ${WEIGHTS[k][i]}`).join(', ')}</td></tr>`).join('')}</table></div>
-  <h2>Where the data comes from</h2><p>Stats and plays come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> under CC BY 4.0. Snap counts come from Pro Football Reference via nflverse. Drops, blitzes, contested catches and risky throws were charted by <a href="https://ftndata.com">FTN Data</a>, via nflverse, under CC BY-SA 4.0, and our advanced stats file is shared under the same license. We combined and summarised them. The six stats run through ${UPTO} of ${INFO.season}, and scores run through ${INFO.scores}. Injury reports can change right up to kickoff, so check them before you set a real lineup.</p><h2 id="credits">Photo credits</h2><p>The photos come from Wikimedia Commons and are free to use with credit. Each one is cropped to the same shape, with the background removed. Some show a player with a former team or in college. Players without a free photo get a portrait in team colours. This site is not connected with the NFL or its clubs.</p><ul class="credits">${Object.entries(PHOTOS).filter(([i]) => PLAYERS[i]).map(([i, f]) => `<li>${link(PLAYERS[i])}: <a href="${f.page}">${esc(f.by)}</a>, ${f.terms ? `<a href="${f.terms}">${f.license}</a>` : f.license}</li>`).join('')}</ul></div>`;
+  <h2>Where the data comes from</h2><p>Stats and plays come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> under CC BY 4.0. Snap counts come from Pro Football Reference via nflverse. Drops, blitzes, contested catches and risky throws were charted by <a href="https://ftndata.com">FTN Data</a>, via nflverse, under CC BY-SA 4.0, and our advanced stats file is shared under the same license. We combined and summarised them. The six stats run through ${UPTO} of ${INFO.season}, and scores run through ${INFO.scores}. Injury reports can change right up to kickoff, so check them before you set a real lineup.</p>${OFFICIAL ? `<h2>Logos and headshots</h2><p>${OFFICIAL.note}</p>` : `<h2 id="credits">Photo credits</h2><p>The photos come from Wikimedia Commons and are free to use with credit. Each one is cropped to the same shape, with the background removed. Some show a player with a former team or in college. Players without a free photo get a portrait in team colours. This site is not connected with the NFL or its clubs.</p><ul class="credits">${Object.entries(PHOTOS).filter(([i]) => PLAYERS[i]).map(([i, f]) => `<li>${link(PLAYERS[i])}: <a href="${f.page}">${esc(f.by)}</a>, ${f.terms ? `<a href="${f.terms}">${f.license}</a>` : f.license}</li>`).join('')}</ul>`}</div>`;
 
 function swap(inn) {
   const q = PLAYERS[inn], r = rivalFor(q); if (!r || slotOf(inn)) return;
@@ -431,7 +433,7 @@ function swap(inn) {
 /* ---------- Score bar ---------- */
 const order = g => g.final ? 2 : waiting(g) ? 1 : 0;
 function cell(id, g) {
-  const side = (t, i) => `<span class="${g.final && g.score[i] < g.score[1 - i] ? 'lost' : ''}"><b>${t}</b>${g.score ? `<b>${g.score[i]}</b>` : ''}</span>`, c = clockOf(g).replace(' ET', '');
+  const side = (t, i) => `<span class="${g.final && g.score[i] < g.score[1 - i] ? 'lost' : ''}"><b>${OFFICIAL ? crestOf(t) : ''}${t}</b>${g.score ? `<b>${g.score[i]}</b>` : ''}</span>`, c = clockOf(g).replace(' ET', '');
   return `<button data-do="game" data-b="${id}" aria-label="${TEAMS[g.away][0]} ${g.score?.[0] ?? ''} at ${TEAMS[g.home][0]} ${g.score?.[1] ?? ''}, ${c}"><em>${c}</em>${side(g.away, 0)}${side(g.home, 1)}</button>`;
 }
 const strip = () => { $('#strip').innerHTML = NFL.games(NFL.week).map(g => [g.id, { ...g, time: `${g.time} ET`, final: g.final && (g.ot ? 'Final/OT' : 'Final') }]).sort(([, a], [, b]) => order(a) - order(b) || (a.kick < b.kick ? -1 : 1)).map(([id, g]) => cell(id, g)).join('') };
@@ -477,7 +479,7 @@ function find() {
   const t = plain($('#find').value.trim()); if (!t) return hush();
   const r = ALL.filter(p => plain(`${p.name} ${p.team} ${TEAMS[p.team][0]} ${p.pos}`).includes(t)).sort((a, b) => plain(b.name).includes(t) - plain(a.name).includes(t) || b.proj - a.proj).slice(0, 8);
   const clubs = Object.keys(TEAMS).filter(k => plain(`${NFL.full(k)} ${k}`).includes(t)).slice(0, 3);
-  $('#found').innerHTML = clubs.map(k => `<a role="option" href="#team-${k.toLowerCase()}"><span class="club" style="${team2({ team: k })}">${k}</span><span>${NFL.full(k)}<small>Team page</small></span></a>`).join('') + r.map(p => `<a role="option" href="#player-${p.id}">${photo(p)}<span>${p.name}<small>${p.pos}, ${TEAMS[p.team][0]}</small></span>${scoreChip(p)}</a>`).join('');
+  $('#found').innerHTML = clubs.map(k => `<a role="option" href="#team-${k.toLowerCase()}"><span class="club" style="${team2({ team: k })}">${crestOf(k)}</span><span>${NFL.full(k)}<small>Team page</small></span></a>`).join('') + r.map(p => `<a role="option" href="#player-${p.id}">${photo(p)}<span>${p.name}<small>${p.pos}, ${TEAMS[p.team][0]}</small></span>${scoreChip(p)}</a>`).join('');
   if (!$('#found').innerHTML) $('#found').innerHTML = '<p>No team or ranked player matches.</p>';
   $('#found').hidden = false; $('#find').setAttribute('aria-expanded', true);
 }

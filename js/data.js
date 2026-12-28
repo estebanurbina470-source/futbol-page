@@ -107,3 +107,7 @@ const LINEUP = { qb: 'jared-goff', rb1: 'ashton-jeanty', rb2: 'james-cook', wr1:
 // Players on your team, starters and bench, and the made-up team you face.
 const MINE = [...Object.values(LINEUP), 'trevor-lawrence', 'javonte-williams', 'jakobi-meyers'];
 const RIVAL = 'Night Shift', RIVALS = ['josh-allen', 'derrick-henry', 'blake-corum', 'jaxon-smith-njigba', 'zay-flowers', 'george-kittle', 'chris-olave'];
+
+// Licensed team logos and headshots, off on the public site: official/official.js, not in this repository, sets window.OFFICIAL.
+const OFFICIAL = window.OFFICIAL, mug = p => OFFICIAL?.face(p);
+const crestOf = t => OFFICIAL ? `<img class="mk" src="${OFFICIAL.logo(t)}" alt="${t}">` : t;

@@ -43,6 +43,10 @@ Stats and scores come from [nflverse](https://github.com/nflverse/nflverse-data)
 
 Player photos come from Wikimedia Commons under Creative Commons licenses or the public domain, cropped to one shape. Each photo's author, license and source page is in `js/photos.js` and on the site's About page. They keep their own licenses.
 
+## Official logos and headshots (off)
+
+The site can show licensed team logos and player headshots everywhere, but none are in this repository. To switch them on once the licenses are in place, add the `official/` folder and put `<script src="official/official.js"></script>` before `js/data.js` in `index.html`. Without it, `window.OFFICIAL` is empty and the site shows letter tags and the free photos.
+
 ## Before real use
 
 The weights were fitted on 2022 to 2024. On 2025, which was kept out, the score ranked 61.9% of same-position pairs right, against 61.3% for a six-game average. Live data, accounts, league sync, and rights to team logos and player photos are not included.
