@@ -8,6 +8,7 @@ import re
 import sys
 from datetime import datetime
 from zoneinfo import ZoneInfo
+import numpy as np
 import pandas as pd
 import schedule
 
@@ -118,6 +119,17 @@ def streak(t):
     n = next((i for i, x in enumerate(reversed(v)) if x != v[-1]), len(v))
     return {1: 'W', 0: 'L', .5: 'T'}[v[-1]] + str(n)
 
+
+
+# ---------- How strong each team is, in points against an average one, for the playoff simulator.
+# Each game says how much better one side was: 70% the betting line at kickoff, 30% the result, and a game four weeks
+# old counts half. These settings predicted the rest of the 2009 to 2021 seasons best. js/sim.js uses the same 1.8 points for home.
+sides = list(DIV)
+X = np.array([[(x.home_team == t) - (x.away_team == t) for t in sides] for x in ended.itertuples()], float)
+margin = ended.home_score - ended.away_score
+gap = (.7 * ended.spread_line.fillna(margin) + .3 * margin.clip(-28, 28) - 1.8 * (ended.location != 'Neutral')).to_numpy(float)
+fade = .5 ** ((ended.week.max() - ended.week.to_numpy(float)) / 4)
+POWER = dict(zip(sides, np.linalg.solve((X.T * fade) @ X + .3 * np.eye(32), (X.T * fade) @ gap).round(2).tolist()))
 
 # ---------- Team stats from the play-by-play
 b = pd.read_csv(f'{folder}/play_by_play_{year}.csv.gz', low_memory=False)
@@ -245,7 +257,7 @@ for r in q.head(6).itertuples():
 utc = lambda x: datetime.fromisoformat(f'{x.gameday}T{x.gametime}').replace(tzinfo=ZoneInfo('America/New_York')).astimezone(ZoneInfo('UTC')).strftime('%Y-%m-%dT%H:%MZ')
 games = [[int(x.week), x.gameday, datetime.fromisoformat(f'{x.gameday}T{x.gametime}').strftime('%-I:%M %p'), utc(x), x.away_team, x.home_team]
          + ([int(x.away_score), int(x.home_score), int(x.overtime), round(float(x.spread_line), 1)] if pd.notna(x.home_score) else []) for x in g.itertuples()]
-out = dict(week=WEEK, show=int(SHOW), season=year, through=datetime.fromisoformat(ended.gameday.max()).strftime('%a, %b %-d'), divs=divs, seeds=seeds, stars=stars, plays=plays, leaders=leaders, teams=teams, lines=lines)
+out = dict(week=WEEK, show=int(SHOW), season=year, through=datetime.fromisoformat(ended.gameday.max()).strftime('%a, %b %-d'), divs=divs, seeds=seeds, power=POWER, stars=stars, plays=plays, leaders=leaders, teams=teams, lines=lines)
 js = f'/* Made by tools/league.py. The {year} season through {out["through"]}. Data: nflverse (CC BY 4.0). Standings and seeds are our own count, with the NFL tiebreakers. */\nconst LEAGUE = {{\n'
 js += ''.join(f'  {json.dumps(k)}: {json.dumps(v)},\n' for k, v in out.items() if k != 'lines') + '  "lines": {\n' + ',\n'.join(f'    {json.dumps(k)}: {json.dumps(v)}' for k, v in lines.items()) + '\n  },\n' + '  "games": [\n' + ',\n'.join('    ' + json.dumps(x) for x in games) + '\n  ]\n};\n'
 open('js/league.js', 'w').write(js)

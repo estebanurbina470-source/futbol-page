@@ -489,6 +489,7 @@ const ACT = { ...leagues.act,
   actual: () => { const p = player(); add({ t: 'say', text: `${p.name} scored ${p.actual.toFixed(1)} points in ${WEEK}. We expected ${p.proj.toFixed(1)} and the call was ${callOf(p.score)}.` }) },
   step: b => { const i = +b.dataset.i, e = [...document.querySelectorAll(`[data-card="${i}"]`)].at(-1); if (e) { const l = logOf(pid), k = l.findLastIndex(m => m.t === 'stat' && m.i === i); l.push(...l.splice(k, 1)); $('#log').append(e); reveal(e); sync() } else if (i === seen(pid)) next(); else { add({ t: 'stat', i }); sync() } },
   // The favorite team is kept on this device only.
+  ...(NFL.sim?.act),
   fav: b => { NFL.pick(b.dataset.b); if (b.dataset.b && view === 'home') scrollTo({ top: 0 }); draw(); $('[data-do=fav]')?.focus({ preventScroll: true }) },
   change: () => { NFL.change(); draw(); $('.pick button')?.focus({ preventScroll: true }) },
   sort: b => { const { t, k } = b.dataset, s = st.sort[t], x = $('.scroll').scrollLeft; st.sort[t] = [k, s[0] === k ? -s[1] : ['name', 'opp', 'team', 'faces'].includes(k) ? 1 : -1]; draw(); $('.scroll').scrollLeft = x; $(`[data-t="${t}"][data-k="${k}"]`).focus({ preventScroll: true }) },

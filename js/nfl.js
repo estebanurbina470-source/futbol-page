@@ -135,7 +135,7 @@ const makeNFL = kit => {
       ${own ? ownTeam(own) : picker()}
       ${askbox()}
       <div class="w two"><div class="bar"><h2>${fresh.length ? 'Latest results' : `${wkName(L.show).replace(/ships$/, 'ship')} result${L.show === 22 ? '' : 's'}`}</h2><a class="more" href="#scores-all">All scores</a></div><div class="pieces trio3">${top.map(piece).join('')}</div></div>
-      <div class="band"><div class="w split"><section><div class="bar"><h2>${over ? 'Playoffs' : 'Playoff picture'}</h2><a class="more" href="#standings${over ? '-playoffs' : ''}">${over ? 'Full bracket' : 'Standings'}</a></div>${over ? bracket(true) : `<p class="how">If the season ended today. Seven teams from each conference get in.</p>${picture(9)}`}</section>
+      <div class="band"><div class="w split"><section><div class="bar"><h2>${over ? 'Playoffs' : 'Playoff picture'}</h2><a class="more" href="#standings${over ? '-playoffs' : ''}">${over ? 'Full bracket' : 'Standings'}</a></div>${over ? bracket(true) : `<p class="how">If the season ended today. Seven teams from each conference get in.</p>${picture(9)}`}${sim ? `<a class="btn dark" href="#standings-simulator">${over ? 'Play out the bracket' : 'Play out the season'}</a>` : ''}</section>
         <section><div class="bar"><h2>Plays that swung the week</h2></div><p class="how">The plays that raised a team’s chance of winning the most.</p><ol class="swings">${L.plays.slice(0, 5).map(swing).join('')}</ol></section></div></div>
       <div class="w two"><div class="bar"><h2>League leaders</h2><a class="more" href="#stats">All leaders</a></div><div class="ldrs">${['Passing yards', 'Rushing yards', 'Receiving yards', 'Sacks', 'Interceptions caught'].map(k => lead(board(k))).join('')}</div>
         <p class="note">${over ? 'Regular season totals' : `Season totals through ${L.through}`}.</p></div>
@@ -161,7 +161,9 @@ const makeNFL = kit => {
   const page = (title, tabs, body) => `<div class="rhead"><div class="w"><h1>${title}</h1>${tabs}</div></div>${body}`;
   const table = d => `<section><h2>${d}</h2><div class="scroll"><table class="t stand"><thead><tr><th scope="col" class="l">Team</th>${[['W-L', ''], ['Pct', ''], ['For', 'mid'], ['Against', 'mid'], ['Diff', ''], ['Div', 'mid'], ['Conf', 'mid'], ['Streak', '']].map(([h, c]) => `<th scope="col" class="${c}">${h}</th>`).join('')}</tr></thead><tbody>
     ${L.divs[d].map(t => { const x = T[t]; return `<tr><td class="l">${teamLink(t, seed(t) < 8 ? `${nth(seed(t))} seed` : '')}</td><td><b>${rec(x.rec)}</b></td><td>${pct(x.rec).toFixed(3).replace(/^0/, '')}</td><td class="mid">${x.pf}</td><td class="mid">${x.pa}</td><td class="${x.pf >= x.pa ? 'pos' : 'neg'}">${signed(x.pf - x.pa)}</td><td class="mid">${rec(x.indiv)}</td><td class="mid">${rec(x.inconf)}</td><td>${x.run}</td></tr>` }).join('')}</tbody></table></div></section>`;
-  const standings = v => page('Standings', sub([['standings', 'Divisions'], ['standings-playoffs', over ? 'Playoffs' : 'Playoff picture']], v ? 'standings-playoffs' : 'standings', 'View'),
+  const ended = POST.some(g => g.week === 22 && g.final), sim = ended ? null : makeSim({ L, T, ALLG, ROUND, badge, star, photo, team2, conf, over, waiting, store, mine, $ });
+  const views = [['standings', 'Divisions'], ['standings-playoffs', over ? 'Playoffs' : 'Playoff picture'], ...(sim ? [['standings-simulator', 'Simulator']] : [])];
+  const standings = v => v === 'simulator' && sim ? page('Playoff simulator', sub(views, 'standings-simulator', 'View'), sim.view()) : page('Standings', sub(views, v ? 'standings-playoffs' : 'standings', 'View'),
     `<div class="w allw">${v ? over ? `${bracket()}<h2 class="gap">Final seeds</h2>${picture(16)}` : `<p class="how">If the season ended today. The four division leaders come first, then the three best of the rest. The first seed skips the opening round.</p>${picture(16)}` : `<div class="divs">${Object.keys(L.divs).map(table).join('')}</div>`}<p class="note">Through ${L.through}. This is our own count from the final scores, with ties broken by the league’s rules. ${over ? 'Playoff games don’t count in the records.' : 'We don’t mark teams that have clinched or been eliminated.'}</p></div>`);
 
   /* ---------- Stats ---------- */
@@ -224,5 +226,5 @@ const makeNFL = kit => {
   // Nicknames always count. A city counts when only one team plays there.
   const named = text => { const t = text.toLowerCase(), has = w => new RegExp(`(^|[^a-z0-9])${w.toLowerCase()}($|[^a-z0-9])`).test(t);
     return ABBR.filter(k => has(T[k].name) || has(T[k].name.replace(/s$/, '')) && !['jet', 'bill', 'brown', 'saint', 'chief', 'ram', 'bear', 'lion', 'giant', 'titan', 'bronco'].includes(T[k].name.toLowerCase().replace(/s$/, '')) || has(TEAMS[k][0]) && ABBR.filter(u => TEAMS[u][0] === TEAMS[k][0]).length === 1) };
-  return { over, week: L.week, wkName, games: w => ALLG.filter(g => g.week === w), pick, change, profile, tabs, chips, stepOn, season1, home, scores, standings, stats, teams, club, facts, order, tops, named, logs, bubble, full, name: t => T[t].name, through: L.through };
+  return { sim, over, week: L.week, wkName, games: w => ALLG.filter(g => g.week === w), pick, change, profile, tabs, chips, stepOn, season1, home, scores, standings, stats, teams, club, facts, order, tops, named, logs, bubble, full, name: t => T[t].name, through: L.through };
 };

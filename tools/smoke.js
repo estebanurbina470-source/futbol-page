@@ -14,13 +14,17 @@ const url = 'file://' + path.resolve(process.argv[2] || '.', 'index.html');
     await page.goto(url);
     const out = await page.evaluate(async full => {
       const out = [], teams = Object.keys(TEAMS), ids = Object.keys(PLAYERS), wait = () => new Promise(r => setTimeout(r, 5));
-      const pages = ['home', 'scores-all', 'standings', 'standings-playoffs', 'stats', 'stats-teams', 'teams', 'fantasy', 'rankings', 'rankings-te', 'matchups', 'team', 'leagues', 'about',
+      const pages = ['home', 'scores-all', 'standings', 'standings-playoffs', 'standings-simulator', 'stats', 'stats-teams', 'teams', 'fantasy', 'rankings', 'rankings-te', 'matchups', 'team', 'leagues', 'about',
         ...LEAGUE.games.map(g => 'scores-' + g[0]).filter((x, i, a) => a.indexOf(x) === i), ...teams.map(t => 'team-' + t.toLowerCase()), ...(full ? ids : ids.slice(0, 12)).flatMap(i => [`player-${i}/season`, `player-${i}/fantasy`])];
       const look = name => { const el = document.querySelector('#page'), t = el.innerText;
         if (t.length < 150) out.push(`${name} is empty`);
         if (/\bNaN\b|undefined|\bnull\b|Infinity/.test(t)) out.push(`${name} shows a hole`);
         if (document.documentElement.scrollWidth > innerWidth) out.push(`${name} is too wide`) };
       for (const p of pages) { location.hash = p; await wait(); look(p) }
+      // The simulator counts seeds by itself, so it has to agree with the standings. Then play the season out twice.
+      const odds = makeOdds(LEAGUE), own = odds.seeds(...odds.scores(() => null)).map(l => l.map(i => odds.ID[i]).join());
+      if (own[0] !== LEAGUE.seeds.AFC.join() || own[1] !== LEAGUE.seeds.NFC.join()) out.push('the simulator and the standings disagree on the seeds');
+      location.hash = 'standings-simulator'; await wait(); if (document.querySelector('#sim')) { document.querySelector('.duels button:not(:disabled)').click(); for (let i = 0; i < 2; i++) { document.querySelector('[data-do=simrest]').click(); look('the simulated season'); if (!document.querySelector('.champ')) out.push('the simulator found no champion') } document.querySelector('[data-do=simclear]').click(); look('the simulator after starting over') }
       for (const t of full ? teams : teams.slice(0, 6)) { location.hash = 'team-' + t.toLowerCase(); await wait(); document.querySelector('[data-do=fav]')?.click(); location.hash = 'home'; await wait(); look('home for ' + t); if (!document.querySelector('.own')) out.push('no team on home for ' + t) }
       return out;
     }, days === 0);
