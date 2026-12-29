@@ -1,7 +1,7 @@
 /* Made by tools/roster.py. Everyone on a roster, as of the Week 16 lists. Data: nflverse (CC BY 4.0).
    name, position, number, 0 on the team, 1 on a reserve list, 2 on the practice squad, then the address if it is not just the name, and the injury report. */
 onRoster({
-  "mark": "6b0eda18",
+  "mark": "d27d0d00",
   "week": 16,
   "ARI": [
     ["Carson Beck","QB",19,0],
@@ -834,6 +834,8 @@ onRoster({
     ["Amon-Ra St. Brown","WR",14,0,"","Questionable"],
     ["Isaac TeSlaa","WR",18,0],
     ["Tay Martin","WR",17,0],
+    ["Cedrick Wilson Jr.","WR",80,0],
+    ["Lucky Jackson","WR",9,0],
     ["Sam LaPorta","TE",87,0],
     ["Brock Wright","TE",89,0],
     ["Tyler Conklin","TE",83,0],
@@ -895,9 +897,7 @@ onRoster({
     ["Thomas Harper","FS",12,1,"","Out"],
     ["Luke Altmyer","QB",15,2],
     ["Jabari Small","RB",26,2],
-    ["Cedrick Wilson Jr.","WR",80,2],
     ["Dominic Lovett","WR",19,2],
-    ["Lucky Jackson","WR",9,2],
     ["Jackson Meeks","TE",13,2],
     ["Miles Kitselman","TE",84,2],
     ["Thomas Gordon","TE",82,2],
@@ -1958,12 +1958,14 @@ onRoster({
     ["Paulson Adebo","CB",21,0,"","Out"],
     ["Nic Jones","CB",31,0],
     ["Colton Hood","CB",12,0],
+    ["Jarvis Brownlee Jr.","CB",39,0],
     ["Korie Black","CB",23,0],
     ["Jevon Holland","FS",8,0],
     ["Ar'Darius Washington","FS",24,0],
     ["Elijah Campbell","FS",28,0],
     ["Tyler Nubin","SS",27,0],
     ["Dominic Zvada","K",34,0],
+    ["Ben Sauls","K",30,0],
     ["Jordan Stout","P",15,0],
     ["Ben Mann","LS",58,0],
     ["Jaxson Dart","QB",6,1],
@@ -1992,12 +1994,10 @@ onRoster({
     ["Geno VanDeMark","C",69,2],
     ["PJ Mustipher","NT",90,2],
     ["Chandler Martin","ILB",55,2],
-    ["Jarvis Brownlee Jr.","CB",2,2],
     ["Nikko Reed","CB",35,2],
     ["Jaden Robinson","CB",33,2],
     ["Tavierre Thomas","FS",37,2],
-    ["Raheem Layne","SS",43,2],
-    ["Ben Sauls","K",30,2]
+    ["Raheem Layne","SS",43,2]
   ],
   "NYJ": [
     ["Geno Smith","QB",7,0],
