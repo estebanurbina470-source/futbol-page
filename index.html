@@ -7,9 +7,9 @@
 <meta name="robots" content="noindex">
 <script>try { document.documentElement.dataset.look = JSON.parse(localStorage.getItem('look')) || 'light' } catch { document.documentElement.dataset.look = 'light' }</script>
 <link rel="icon" href="img/logo-icon.svg">
-<meta name="claude:search" content="A working prototype of an NFL site. The home page opens on the lead story with the news beside it, then rows of picture cards for plays, games, fantasy and league leaders, with clear ways into a playoff simulator, where a person picks winners through to the champion, and a Fantasy section with start or sit calls, rankings, matchups and private leagues. Every finished game, all 32 teams, rostered players and head coaches have a page. Real stats and final scores from the 2026 season. White cards on light grey, with a dark look one tap away.">
+<meta name="claude:search" content="A working prototype of an NFL site. The home page opens on the lead story with the news beside it, then rows of picture cards for plays, games, fantasy and league leaders, and a menu of seven sections: News, Scores, Standings, Stats, Teams, Fantasy and a playoff simulator, where a person picks winners through to the champion, and a Fantasy section with start or sit calls, rankings, matchups and private leagues. Every finished game, all 32 teams, rostered players and head coaches have a page. Real stats and final scores from the 2026 season. White cards on light grey, with a dark look one tap away.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Kanit:ital,wght@1,800&family=Libre+Franklin:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/site.css?v=2ce8a9da">
+<link rel="stylesheet" href="css/site.css?v=e4d3b3d9">
 </head>
 <body>
 <section id="scores" aria-label="Scores">
@@ -20,14 +20,15 @@
 <header id="top">
   <a id="brand" href="#home"></a>
   <nav aria-label="Main">
-    <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Home</a>
-    <a href="#scores-all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM12 6v12M7 10v4M17 10v4"/></svg>Scores</a>
-    <a class="wide" href="#standings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V12h5v8M9 20V5h6v15M15 20v-6h5v6M2 20h20"/></svg>Standings</a>
-    <a class="wide" href="#stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19 9 12l4 4 7-10M15 6h5v5"/></svg>Stats</a>
-    <a class="wide" href="#teams"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/></svg>Teams</a>
-    <a class="pin" href="#playoffs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h6v6h6M3 17h6v-6M15 11h6"/></svg><span>Playoff<span class="long"> simulator</span><span class="short">s</span></span></a>
-    <a href="#fantasy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3 5M17 6h3c0 3-1 5-3 5M12 14v4M8 20h8"/></svg>Fantasy</a>
-    <a class="slim" href="#more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>More</a>
+    <div class="nv slim"><a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Home</a></div>
+    <div class="nv wide"><a href="#news">News</a></div>
+    <div class="nv"><a href="#scores-all"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM12 6v12M7 10v4M17 10v4"/></svg>Scores</a></div>
+    <div class="nv wide"><a href="#standings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V12h5v8M9 20V5h6v15M15 20v-6h5v6M2 20h20"/></svg>Standings</a></div>
+    <div class="nv wide"><a href="#stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19 9 12l4 4 7-10M15 6h5v5"/></svg>Stats</a></div>
+    <div class="nv wide mega"><a href="#teams"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/></svg>Teams</a></div>
+    <div class="nv"><a href="#fantasy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3 5M17 6h3c0 3-1 5-3 5M12 14v4M8 20h8"/></svg>Fantasy</a></div>
+    <div class="nv pin"><a href="#playoffs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h6v6h6M3 17h6v-6M15 11h6"/></svg><span>Playoff<span class="long"> simulator</span><span class="short">s</span></span></a></div>
+    <div class="nv slim"><a href="#more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>More</a></div>
   </nav>
   <form id="search" role="search"><label class="vh" for="find">Find a player, team or coach</label>
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 21 21"/></svg>
@@ -49,7 +50,7 @@
 <script src="js/leagues.js?v=42de4aa5"></script>
 <script src="js/sim.js?v=8b3a292d"></script>
 <script src="js/people.js?v=97007873"></script>
-<script src="js/nfl.js?v=8aa97292"></script>
-<script src="js/app.js?v=7728636b"></script>
+<script src="js/nfl.js?v=600b8038"></script>
+<script src="js/app.js?v=f1de1703"></script>
 <script defer src="js/roster.js?v=cff10be8"></script>
 </body>

@@ -433,7 +433,7 @@ function cell(id, g) {
 const strip = () => { $('#strip').innerHTML = NFL.games(NFL.week).map(g => [g.id, { ...g, time: `${g.time} ET`, final: g.final && (g.ot ? 'Final/OT' : 'Final') }]).sort(([, a], [, b]) => order(a) - order(b) || (a.kick < b.kick ? -1 : 1)).map(([id, g]) => cell(id, g)).join('') };
 
 /* ---------- Routing, search, start ---------- */
-let view = 'home', arg = '', mode = 'season'; // mode: which tab of a player page is open
+let view = 'home', arg = '', clubTab = '', mode = 'season'; // mode: which tab of a player page is open
 // Late in a season, new leagues are for the next one.
 const leagues = makeLeagues({ $, esc, photo, team2, nth, chip, last, calm, GROUP, PLAYERS, SEASON: `Weeks 1 to ${INFO.week - 1} of ${INFO.season}`, store, crumbs, go: h => go(h), draw: () => { if (view === 'leagues') draw() }, show: () => show(), season: INFO.season + (INFO.week > 12 ? 1 : 0) });
 PAGES.leagues = leagues.view;
@@ -444,31 +444,52 @@ function redraw(what, t) {
   const y = scrollY; draw(); scrollTo(0, y);
 }
 const NFL = makeNFL({ $, esc, photo, team2, face, chip, grade, nth, cap, signed, crumbs, grid, st, PLAYERS, SKIP, waiting, credit, last, GROUP, ONE, season, LOG, store, redraw, closeCall: () => opener() });
-Object.assign(PAGES, { person: NFL.people.person, headcoach: NFL.people.coach, home: NFL.home, scores: NFL.scores, standings: NFL.standings, playoffs: NFL.playoffs, index: () => morePage(), stats: NFL.stats, teams: NFL.teams, oneteam: NFL.club });
-// The Fantasy pages share one menu entry and carry their own row of links.
-// On phones the menu has five places. The rest are one tap away on this page.
-const morePage = () => crumbs('More', '') + `<div class="w allw"><ul class="all">${[['standings', 'Standings', 'Every division'], ['stats', 'Player stats', 'Passing, rushing, receiving, defense, kicking'], ['stats-teams', 'Team stats', 'All 32 teams ranked'], ['teams', 'Teams', 'Schedules, rosters and leaders'], ['stats-coaches', 'Coaches', 'Records and tendencies'], ['playoffs-picture', 'Playoff picture', 'Who is in and who is out'], ['about', 'About', 'Where the numbers come from']].map(([h, t, d]) => `<li><a href="#${h}"><b>${t}</b><small>${d}</small></a></li>`).join('')}</ul></div>`;
+Object.assign(PAGES, { person: NFL.people.person, news: NFL.news, headcoach: NFL.people.coach, home: NFL.home, scores: NFL.scores, standings: NFL.standings, playoffs: NFL.playoffs, index: () => morePage(), stats: NFL.stats, teams: NFL.teams, oneteam: t => NFL.club(t, clubTab) });
+/* The map of the site: every section with its pages. The menus, the row of links on top of a section, the More page and the footer all read it.
+   A page shows up here once it exists in PAGES. */
+const SECTIONS = [
+  ['news', 'News', [['news', 'Latest', 'Reports from every game'], ['power', 'Power rankings', 'All 32 teams, ranked weekly'], ['injuries', 'Injuries', 'Who is out and who is in doubt']]],
+  ['scores-all', 'Scores', []],
+  ['standings', 'Standings', [['standings', 'Division', 'All eight divisions'], ['standings-conference', 'Conference', 'AFC and NFC in seed order'], ['standings-league', 'League', 'All 32 teams in one table']]],
+  ['stats', 'Stats', [['stats', 'Leaders', 'The top five in every category'], ['stats-passing', 'Players', 'Passing, rushing, receiving, defense, kicking'], ['stats-teams', 'Teams', 'All 32 teams ranked'], ['stats-coaches', 'Coaches', 'Records and tendencies']]],
+  ['teams', 'Teams', []],
+  ['fantasy', 'Fantasy', [['fantasy', 'Start or sit', 'The closest calls of the week'], ['rankings', 'Rankings', 'Projected points by position'], ['matchups', 'Matchups', 'Which defenses give up points'], ['team', 'My lineup', 'Set your starters'], ['leagues', 'Leagues', 'Draft and play with friends']]],
+  ['playoffs', 'Playoffs', NFL.views.map(([h, t]) => [h, h === 'playoffs-picture' && !NFL.over ? 'Playoff picture' : t, { playoffs: 'Pick winners through to the champion', 'playoffs-season': 'Play out the rest of the season', 'playoffs-picture': NFL.over ? 'The full bracket' : 'Who is in and who is out' }[h]])],
+].map(([h, t, l]) => [h, t, l.filter(([k]) => PAGES[k.split('-')[0]])]);
+const FANTASY = SECTIONS.find(s => s[0] === 'fantasy')[2], KINDS5 = ['passing', 'rushing', 'receiving', 'defense', 'kicking'];
+const fantasyPlayer = () => view === 'player' && mode === 'fantasy', isFantasy = () => FANTASY.some(([k]) => k === view) || fantasyPlayer();
+// The section a page belongs to, and which of its pages is open.
+const section = () => isFantasy() ? 'fantasy' : ['report', 'scores'].includes(view) ? 'scores-all' : ['oneteam', 'headcoach', 'person', 'player', 'teams'].includes(view) ? 'teams' : ['power', 'injuries', 'news'].includes(view) ? 'news' : view;
+const pageKey = () => view === 'stats' ? KINDS5.includes(arg) ? 'stats-passing' : arg ? 'stats-' + arg : 'stats' : ['standings', 'playoffs'].includes(view) && arg ? `${view}-${arg}` : view;
+const fanbar = () => { const [h, t, l] = SECTIONS.find(s => s[0] === section()) || [], on = pageKey(); if (!l || l.length < 2 || section() === 'teams') return '';
+  return `<div class="sub" role="group" aria-label="${t} pages"><div class="w"><b>${t}</b>${l.map(([k, n]) => `<a href="#${k}" ${k === on ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</div></div>${isFantasy() && NFL.over ? `<p class="w done">The fantasy season is over. These are the final numbers from ${WEEK}.</p>` : ''}` };
+// The panels under the menu on wide screens.
+const weekGrid = () => `<p class="wk18">${Array.from({ length: 18 }, (_, i) => `<a href="#scores-${i + 1}" aria-label="Week ${i + 1}" ${i + 1 === NFL.week ? 'class="now"' : ''}>${i + 1}</a>`).join('')}</p>`;
+const drop = ([h, t, l]) => h === 'teams' ? `<div class="drop wide3"><div>${Object.entries(NFL.DIVS).map(([d, c]) => `<section><h3>${d}</h3>${[...c].sort((a, b) => NFL.name(a) < NFL.name(b) ? -1 : 1).map(k => `<a href="#team-${k.toLowerCase()}">${NFL.badge(k)}${NFL.name(k)}</a>`).join('')}</section>`).join('')}</div></div>`
+  : h === 'scores-all' ? `<div class="drop">${[[`scores-${NFL.week}`, NFL.wkName(NFL.week), 'This week’s games'], ...(NFL.show < NFL.week ? [[`scores-${NFL.show}`, NFL.wkName(NFL.show), 'Final scores and reports']] : [])].map(dropLink).join('')}<h3>Every week</h3>${weekGrid()}</div>` : l.length > 1 ? `<div class="drop">${l.map(dropLink).join('')}</div>` : '';
+const dropLink = ([h, t, d]) => `<a href="#${h}"><b>${t}</b><small>${d}</small></a>`;
+const menus = () => document.querySelectorAll('nav .nv').forEach(el => { el.querySelector('.drop')?.remove(); const s = SECTIONS.find(s => '#' + s[0] === el.firstElementChild.hash); if (s) el.insertAdjacentHTML('beforeend', drop(s)) });
+// On phones the menu has five places. This page is the whole map.
+const morePage = () => crumbs('All sections', '') + `<div class="w allw"><div class="map">${[...SECTIONS, ['about', 'About', [['about', 'How the score works', 'And where the numbers come from']]]].map(([h, t, l]) => `<section><h2><a href="#${h}">${t}</a></h2>${h === 'scores-all' ? weekGrid() : h === 'teams' ? `<ul><li>${dropLink(['teams', 'All 32 teams', 'Schedules, rosters and stats'])}</li></ul>` : `<ul>${l.map(x => `<li>${dropLink(x)}</li>`).join('')}</ul>`}</section>`).join('')}</div></div>`;
 // One step up from a page that has no menu entry of its own.
 const trail = () => { const up = (h, t) => `<div class="trail"><div class="w"><a href="#${h}">${t}</a></div></div>`, team = t => up('team-' + t.toLowerCase(), NFL.name(t));
   if (view === 'report') { const w = +arg.split('_')[1]; return w ? up('scores-' + w, `${NFL.wkName(w)} scores`) : '' }
   if (view === 'oneteam') return up('teams', 'All teams'); if (view === 'headcoach') return team(arg);
   if (view === 'player') return mode === 'fantasy' ? up('rankings-' + player().pos.toLowerCase(), `${player().pos} rankings`) : team(player().team);
   if (view === 'person') { const p = NFL.people.get(arg); return p ? team(p.team) : '' } return '' };
-const FANTASY = [['fantasy', 'Start or sit'], ['rankings', 'Rankings'], ['matchups', 'Matchups'], ['team', 'My lineup'], ['leagues', 'Leagues']];
-const fantasyPlayer = () => view === 'player' && mode === 'fantasy', isFantasy = () => FANTASY.some(([k]) => k === view) || fantasyPlayer();
-const fanbar = () => isFantasy() ? `<div class="sub" role="group" aria-label="Fantasy pages"><div class="w"><b>Fantasy</b>${FANTASY.map(([k, t]) => `<a href="#${k}" ${k === view ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div></div>${NFL.over ? `<p class="w done">The fantasy season is over. These are the final numbers from ${WEEK}.</p>` : ''}` : '';
 function draw() {
   const typed = $('#q')?.value;
   $('#page').innerHTML = fanbar() + trail() + PAGES[view](arg); $('#page').className = view; document.querySelectorAll('.reel').forEach(paging);
   if (fantasyPlayer()) { sync(); if (typed) $('#q').value = typed; $('#log').scrollTop = 1e6 }
 }
 function show() {
+  st.full = 0;
   const h = location.hash.slice(1), [slug, tab1] = h.startsWith('player-') ? h.slice(7).split('/') : [];
   // A player opened from a Fantasy page keeps the fantasy view. Everyone else sees the season.
   if (slug && PLAYERS[slug]) { mode = tab1 === 'fantasy' || tab1 !== 'season' && isFantasy() ? 'fantasy' : 'season'; view = 'player'; pid = slug } else if (slug) { view = 'person'; arg = slug } else if (leagues.owns(h)) view = 'leagues'; else if (h.startsWith('rankings')) { view = 'rankings'; arg = h.slice(9).toUpperCase() } else {
     const [a, b] = h.split('-'); arg = '';
-    if (a === 'game') { view = 'report'; arg = b } else if (a === 'scores') { view = 'scores'; arg = b } else if (a === 'playoffs') { view = a; arg = b } else if (a === 'standings' && b) { view = 'playoffs'; arg = b === 'simulator' ? 'season' : 'picture' } else if (a === 'standings' || a === 'stats') { view = a; arg = b } else if (a === 'coach' && TEAMS[b?.toUpperCase()]) { view = 'headcoach'; arg = b.toUpperCase() } else if (a === 'team' && TEAMS[b?.toUpperCase()]) { view = 'oneteam'; arg = b.toUpperCase() }
-    else view = { matchups: 'matchups', team: 'team', teams: 'teams', fantasy: 'fantasy', about: 'about', more: 'index' }[h] || 'home';
+    if (a === 'game') { view = 'report'; arg = b } else if (a === 'scores') { view = 'scores'; arg = b } else if (a === 'playoffs') { view = a; arg = b } else if (a === 'news') { view = a; arg = b } else if (a === 'standings' && ['simulator', 'playoffs'].includes(b)) { view = 'playoffs'; arg = b === 'simulator' ? 'season' : 'picture' } else if (a === 'standings' || a === 'stats') { view = a; arg = b } else if (a === 'coach' && TEAMS[b?.toUpperCase()]) { view = 'headcoach'; arg = b.toUpperCase() } else if (a === 'team' && TEAMS[b?.split('/')[0].toUpperCase()]) { const [t, k = ''] = b.split('/'); view = 'oneteam'; arg = t.toUpperCase(); clubTab = NFL.tabs1.some(x => x[0] === k) ? k : '' }
+    else view = { matchups: 'matchups', team: 'team', teams: 'teams', fantasy: 'fantasy', about: 'about', more: 'index', power: PAGES.power && 'power', injuries: PAGES.injuries && 'injuries' }[h] || 'home';
   }
   if (fantasyPlayer() && !logOf(pid).length) {
     const p = player();
@@ -477,9 +498,8 @@ function show() {
   if ($('#q')) $('#q').value = '';
   if (view === 'leagues') leagues.open(h); else { leagues.leave(); draw() }
   if (fantasyPlayer() && logOf(pid).length < 3) $('#log').scrollTop = 0;
-  const tab = isFantasy() ? 'fantasy' : view === 'report' ? 'scores' : ['oneteam', 'headcoach', 'person'].includes(view) ? 'teams' : view;
-  const deep = ['standings', 'stats', 'teams', 'about', 'index'].includes(tab);
-  for (const a of document.querySelectorAll('nav a')) a.hash.slice(1).split('-')[0] === tab || deep && a.hash === '#more' ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  const tab = view === 'index' || view === 'about' ? 'more' : section(), top = [...document.querySelectorAll('nav .nv > a')], phone = ['home', 'scores-all', 'playoffs', 'fantasy'].includes(tab);
+  for (const a of top) a.hash === '#' + tab || !phone && a.hash === '#more' ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   scrollTo(0, 0); hush();
 }
 const go = h => { if (location.hash.slice(1) === h) show(); else location.hash = h }, open = id => go('player-' + id);
@@ -507,7 +527,7 @@ const ACT = { ...leagues.act,
   ...(NFL.sim?.act),
   news: b => { NFL.newsTab(b.dataset.b); draw(); $('[data-do=news][aria-pressed=true]').focus({ preventScroll: true }) },
   slide: b => { const r = b.closest('section').querySelector('.reel'); r.scrollBy({ left: b.dataset.b * r.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) },
-  look: () => { const d = document.documentElement.dataset; d.look = d.look === 'dark' ? 'light' : 'dark'; store.set('look', d.look); brand(); strip(); foot(); draw(); $('#look').focus({ preventScroll: true }) },
+  look: () => { const d = document.documentElement.dataset; d.look = d.look === 'dark' ? 'light' : 'dark'; store.set('look', d.look); brand(); strip(); foot(); menus(); draw(); $('#look').focus({ preventScroll: true }) },
   fav: b => { NFL.pick(b.dataset.b); if (b.dataset.b && view === 'home') scrollTo({ top: 0 }); draw(); $('[data-do=fav]')?.focus({ preventScroll: true }) },
   change: () => { NFL.change(); draw(); $('.pick32 button')?.focus({ preventScroll: true }) },
   sort: b => { const { t, k } = b.dataset, s = st.sort[t], x = $('.scroll').scrollLeft; st.sort[t] = [k, s[0] === k ? -s[1] : ['name', 'opp', 'team', 'faces'].includes(k) ? 1 : -1]; draw(); $('.scroll').scrollLeft = x; $(`[data-t="${t}"][data-k="${k}"]`).focus({ preventScroll: true }) },
@@ -519,19 +539,24 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-do]'
 document.addEventListener('submit', e => { e.preventDefault(); leagues.submit[e.target.id]?.(e.target);
   if (e.target.id === 'ask') { const q = $('#q'), v = q.value; if (!busy) { q.value = ''; ask(v) } }
   if (e.target.id === 'askhome') { const v = $('#qh').value.trim(), [p, b] = named(v); if (!v) return $('#qh').focus(); const [club] = NFL.named(v);
-    if (club && !p) { go('team-' + club.toLowerCase()); if (view !== 'oneteam') show(); if (v.split(/\s+/).length > 4) askTeam(club, v); return }
+    if (club && !p) { go(`team-${club.toLowerCase()}/stats`); if (view !== 'oneteam') show(); if (v.split(/\s+/).length > 4) askTeam(club, v); return }
     const pick = /\b(start|sit|bench|fantasy)\b/i.test(v) || view === 'fantasy', to = q => { go(`player-${q.id}/${pick ? 'fantasy' : 'season'}`); if (view !== 'player') show() };
     if (b) return ACT.face({ dataset: { a: p.id, b: b.id } });
     to(p || player()); if (!p || v.split(/\s+/).length > (pick ? 4 : last(p).split(' ').length + 1)) pick ? ask(v) : askTeam(pid, v) }
   if (e.target.id === 'askteam') { const q = $('#tq'), v = q.value.trim(); if (v && !busy) { q.value = ''; askTeam(e.target.dataset.t, v) } }
   if (e.target.id === 'search') { const a = $('#found a'); if (a) { go(a.hash.slice(1)); $('#find').value = ''; hush() } } });
 document.addEventListener('input', leagues.input);
-document.addEventListener('change', e => { leagues.change(e); if (e.target.id === 'other') { st.versus[pid] = e.target.value; $('#duel').innerHTML = faceoff(player(), PLAYERS[e.target.value]) } });
+document.addEventListener('change', e => { leagues.change(e); if (e.target.id === 'newsof') go('news' + (e.target.value && '-' + e.target.value)); if (e.target.id === 'other') { st.versus[pid] = e.target.value; $('#duel').innerHTML = faceoff(player(), PLAYERS[e.target.value]) } });
 $('#find').addEventListener('input', find);
 $('#search').addEventListener('keydown', e => { const o = [...document.querySelectorAll('#found a')], i = o.indexOf(document.activeElement); if (e.key === 'Escape') { hush(); $('#find').focus() } if (e.key === 'ArrowDown' && o.length) { e.preventDefault(); o[Math.min(i + 1, o.length - 1)].focus() } if (e.key === 'ArrowUp' && i >= 0) { e.preventDefault(); (o[i - 1] || $('#find')).focus() } });
 const slide = d => () => $('#strip').scrollBy({ left: d, behavior: calm ? 'auto' : 'smooth' });
 $('#prev').addEventListener('click', slide(-480)); $('#more').addEventListener('click', slide(480));
 addEventListener('hashchange', show);
+// A menu panel opens on hover or keyboard focus. It closes once something in it is chosen, or with Escape.
+{ const nav = $('nav'), shut = v => nav.classList.toggle('shut', v);
+  nav.addEventListener('click', e => { if (e.target.closest('a')) shut(true) }); nav.addEventListener('keydown', e => { if (e.key === 'Escape') shut(true) });
+  nav.addEventListener('mouseleave', () => shut(false)); nav.addEventListener('focusout', e => { if (!nav.contains(e.relatedTarget)) shut(false) });
+  nav.addEventListener('mouseover', e => { const n = e.target.closest('.nv'); if (n && !n.contains(e.relatedTarget)) shut(false) }) }
 
 // Rows of cards: which page of the row is showing, and which arrows still lead somewhere.
 const paging = r => { const n = Math.max(1, Math.ceil(r.scrollWidth / (r.clientWidth + 24) - .05)), end = r.scrollLeft + r.clientWidth >= r.scrollWidth - 4, i = end ? n : Math.min(n, 1 + Math.round(r.scrollLeft / r.clientWidth)), [a, b] = r.parentNode.querySelectorAll('.pager button');
@@ -541,10 +566,10 @@ addEventListener('resize', () => document.querySelectorAll('.reel').forEach(pagi
 const brand = () => { const dark = document.documentElement.dataset.look === 'dark'; $('#brand').innerHTML = `<img src="img/logo${dark ? '' : '-on-light'}.svg" alt="${BRAND.name}">`; $('#look').setAttribute('aria-label', dark ? 'Switch to light' : 'Switch to dark') };
 const foot = () => {
   $('#foot').innerHTML = `<div class="w marks32">${NFL.clubs()}</div><div class="w"><div><img class="mark" src="img/logo.svg" alt="${BRAND.name}"><p>Not affiliated with the NFL or its clubs.</p></div>
-    <div><h2>NFL</h2><a href="#scores-all">Scores</a><a href="#standings">Standings</a><a href="#stats">Stats</a><a href="#teams">Teams</a></div><div><h2>Playoffs</h2><a href="#playoffs">Simulator</a><a href="#playoffs-picture">Playoff picture</a></div><div><h2>Fantasy</h2>${FANTASY.map(([k, t]) => `<a href="#${k}">${t}</a>`).join('')}</div><div><h2>About</h2><a href="#about">How the score works</a><a href="https://github.com/nflverse/nflverse-data">nflverse data</a></div><p>${NFL.over ? `Scores run through ${NFL.through}. Standings and leaders cover the regular season.` : `Scores, standings and league leaders run through ${NFL.through}.`} Fantasy and the advanced stats use Weeks 1 to ${INFO.week - 1} of ${INFO.season}. ${SOURCE.replace(/^.*?\. /, '')}</p></div>`;
+    ${SECTIONS.map(([h, t, l]) => `<div><h2><a href="#${h}">${t}</a></h2>${(l.length ? l : h === 'teams' ? [['teams', 'All teams']] : [[`scores-${NFL.week}`, 'This week'], ...(NFL.show < NFL.week ? [[`scores-${NFL.show}`, 'Last week']] : [])]).map(([k, n]) => `<a href="#${k}">${n}</a>`).join('')}</div>`).join('')}<div><h2>About</h2><a href="#about">How the score works</a><a href="https://github.com/nflverse/nflverse-data">nflverse data</a></div><p>${NFL.over ? `Scores run through ${NFL.through}. Standings and leaders cover the regular season.` : `Scores, standings and league leaders run through ${NFL.through}.`} Fantasy and the advanced stats use Weeks 1 to ${INFO.week - 1} of ${INFO.season}. ${SOURCE.replace(/^.*?\. /, '')}</p></div>`;
 };
 function boot(d) {
-  brand();
+  brand(); menus();
   $('#when').innerHTML = `<b>${NFL.wkName(NFL.week).replace(' round', '').replace('Conference championships', 'Conference')}</b><span>Scores to ${NFL.through.split(', ')[1].replace(' ', '\u00a0')}</span>`;
   foot();
   if (d?.st) Object.assign(st, d.st);

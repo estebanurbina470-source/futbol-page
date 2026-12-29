@@ -14,8 +14,8 @@ const url = 'file://' + path.resolve(process.argv[2] || '.', 'index.html');
     await page.goto(url);
     const out = await page.evaluate(async full => {
       const out = [], teams = Object.keys(TEAMS), ids = Object.keys(PLAYERS), wait = () => new Promise(r => setTimeout(r, 5));
-      const pages = ['home', 'scores-all', 'standings', 'playoffs', 'playoffs-season', 'playoffs-picture', 'standings-playoffs', 'standings-simulator', 'more', 'stats', 'stats-rushing', 'stats-receiving', 'stats-defense', 'stats-kicking', 'stats-teams', 'stats-coaches', 'teams', 'fantasy', 'rankings', 'rankings-te', 'matchups', 'team', 'leagues', 'about',
-        ...LEAGUE.games.map(g => 'scores-' + g[0]).filter((x, i, a) => a.indexOf(x) === i), ...teams.map(t => 'team-' + t.toLowerCase()), ...teams.map(t => 'coach-' + t.toLowerCase()), ...(full ? ids : ids.slice(0, 12)).flatMap(i => [`player-${i}/season`, `player-${i}/fantasy`])];
+      const pages = ['home', 'scores-all', 'standings', 'playoffs', 'playoffs-season', 'playoffs-picture', 'standings-playoffs', 'standings-simulator', 'standings-conference', 'standings-league', 'news', ...teams.map(t => 'news-' + t.toLowerCase()), 'more', 'stats', 'stats-passing', 'stats-rushing', 'stats-receiving', 'stats-defense', 'stats-kicking', 'stats-teams', 'stats-coaches', 'teams', 'fantasy', 'rankings', 'rankings-te', 'matchups', 'team', 'leagues', 'about',
+        ...LEAGUE.games.map(g => 'scores-' + g[0]).filter((x, i, a) => a.indexOf(x) === i), ...teams.flatMap(t => ['', '/schedule', '/roster', '/stats'].map(k => 'team-' + t.toLowerCase() + k)), ...teams.map(t => 'coach-' + t.toLowerCase()), ...(full ? ids : ids.slice(0, 12)).flatMap(i => [`player-${i}/season`, `player-${i}/fantasy`])];
       const look = name => { const el = document.querySelector('#page'), t = el.innerText;
         if (t.length < 150) out.push(`${name} is empty`);
         if (/\bNaN\b|undefined|\bnull\b|Infinity/.test(t)) out.push(`${name} shows a hole`);
@@ -23,7 +23,7 @@ const url = 'file://' + path.resolve(process.argv[2] || '.', 'index.html');
       for (const p of pages) { location.hash = p; await wait(); look(p) }
       // Everyone on a roster, opened from his team's page. On the other days a few from each team.
       for (const t of teams) {
-        location.hash = 'team-' + t.toLowerCase(); await wait(); const l = [...document.querySelectorAll('.mates a')].map(a => a.hash.slice(1)); if (l.length < 44) out.push(`the roster of ${t} has ${l.length} players`);
+        location.hash = 'team-' + t.toLowerCase() + '/roster'; await wait(); const l = [...document.querySelectorAll('.mates a')].map(a => a.hash.slice(1)); if (l.length < 44) out.push(`the roster of ${t} has ${l.length} players`);
         for (const p of full ? l : l.filter((_, i) => i % 23 === 0)) { location.hash = p; for (let i = 0; i < 400 && (i < 1 || /Loading his numbers/.test(document.querySelector('#page').innerText)); i++) await wait(); look(p); if (/could not load|Loading his|not found/.test(document.querySelector('#page').innerText)) out.push(`${p} did not load`) }
       }
       // The report on every finished game. On the other days a few, and the games still to come.
@@ -37,7 +37,7 @@ const url = 'file://' + path.resolve(process.argv[2] || '.', 'index.html');
       // The quick bracket: tap the first team of every open game until there is a champion. Then the front page must know him.
       location.hash = 'playoffs'; await wait(); if (document.querySelector('#sim .sides2')) { for (let i = 0; i < 20 && !document.querySelector('.champ'); i++) document.querySelector('.duels li:not(:has([aria-pressed=true])) button')?.click(); look('the finished bracket'); if (!document.querySelector('.champ')) out.push('the bracket found no champion'); location.hash = 'home'; await wait(); if (!/winning the Super Bowl/.test(document.querySelector('.promo').innerText)) out.push('home does not know the bracket'); location.hash = 'playoffs'; await wait(); document.querySelector('[data-do=simclear]').click(); look('the empty bracket') }
       // Every link inside the site has to open a page of its own, not fall back to home.
-      for (const p of ['home', 'more', 'playoffs', 'playoffs-picture', 'standings', 'fantasy', 'scores-all']) { location.hash = p; await wait(); const to = [...new Set([...document.querySelectorAll('a[href^="#"]')].map(a => a.hash.slice(1)))]; for (const h of to) { location.hash = h; await new Promise(r => setTimeout(r)); if (h && h !== 'home' && document.querySelector('#page').className === 'home') out.push(`${p} links to ${h}, which does not exist`) } }
+      for (const p of ['home', 'news', 'more', 'playoffs', 'playoffs-picture', 'standings', 'stats', 'teams', 'team-det', 'fantasy', 'scores-all']) { location.hash = p; await wait(); const to = [...new Set([...document.querySelectorAll('a[href^="#"]')].map(a => a.hash.slice(1)))]; for (const h of to) { location.hash = h; await new Promise(r => setTimeout(r)); if (h && h !== 'home' && document.querySelector('#page').className === 'home') out.push(`${p} links to ${h}, which does not exist`) } }
       for (const t of full ? teams : teams.slice(0, 6)) { location.hash = 'team-' + t.toLowerCase(); await wait(); document.querySelector('[data-do=fav]')?.click(); location.hash = 'home'; await wait(); document.querySelector('[data-do=news][data-b=team]').click(); look('home for ' + t); if (!document.querySelector('.mine1')) out.push('no team on home for ' + t) }
       return out;
     }, days === 0);
