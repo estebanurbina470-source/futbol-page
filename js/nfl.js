@@ -237,10 +237,10 @@ const makeNFL = kit => {
         <div class="name"><p>${x.div}</p><h1>${full(t)}</h1><p>${rec(x.rec)}, ${spot(t)}</p><p>Coach: <a href="#coach-${t.toLowerCase()}">${L.coaches[t].name}</a></p></div>
         <div class="call"><h2>${nth(seed(t))} <a href="#playoffs-picture">${conf(t)} order</a></h2><p>${over ? fateText(t) : seed(t) < 8 ? 'In the playoffs if the season ended today.' : 'Outside the seven playoff spots today.'}${over ? '' : ` They ${+x.run.slice(1) === 1 ? '' : 'have '}${{ W: 'won', L: 'lost', T: 'tied' }[x.run[0]]} ${+x.run.slice(1) === 1 ? 'their last game' : `${word(+x.run.slice(1))} in a row`}.`}</p><p><button class="btn ${mine() === t ? '' : 'dark'}" data-do="fav" data-b="${mine() === t ? '' : t}">${mine() === t ? 'Your team. Remove' : 'Make this my team'}</button></p></div></div>
       <div class="facts"><dl class="w">${[[rec(x.home), 'At home'], [rec(x.away), 'Away'], [x.pf, 'Points for'], [x.pa, 'Points against']].map(([v, k]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div></div>
-    <div class="w club2"><section><div class="bar"><h2>Team leaders</h2></div>${teamLeaders(t)}<div class="bar"><h2>Team stats</h2></div>${eight(TS.map((_, i) => teamStat(t, i)))}
+    <div class="w club2"><section>${injuries.team(t)}<div class="bar"><h2>Team leaders</h2></div>${teamLeaders(t)}<div class="bar"><h2>Team stats</h2></div>${eight(TS.map((_, i) => teamStat(t, i)))}
         ${chat(t, `the ${x.name}`, 'How good is the defense?')}</section>
       <section><div class="bar"><h2>Season</h2></div><ol class="sched">${played.map(line).join('')}</ol></section></div>
-    <div class="w allw"><h2>Head coach</h2>${people.coachCard(t)}${injuries.team(t)}<h2>Full roster</h2>${people.roster(t)}</div>`;
+    <div class="w allw"><h2>Head coach</h2>${people.coachCard(t)}<h2>Full roster</h2>${people.roster(t)}</div>`;
   };
   const bubble = ([who, text]) => who === 'fact' ? `<div class="fact">${explain(...text)}</div>` : `<div class="${who}">${esc(text)}</div>`;
 

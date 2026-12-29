@@ -35,8 +35,9 @@ const makeInjuries = kit => {
       ${games.map(g => `<h2 class="hgame"><a href="#game-${g.id}">${T[g.away].name} ${g.week === 22 ? 'vs' : 'at'} ${T[g.home].name}</a><small>${g.final || `${g.day}, ${g.short}, ${g.time} ET`}</small></h2><div class="divs hurts">${block(g.away)}${block(g.home)}</div>`).join('')}
       ${off.length && week < 19 ? `<h2 class="hgame">No game this week</h2><div class="divs hurts">${off.map(block).join('')}</div>` : ''}${NOTE}</div>`;
   }
-  // On a team's own page.
-  const team = t => { const x = injuriesOf(t), n = x.lists.length; return `<h2>Injury report${x.week ? `, ${wkName(x.week)}` : ''}</h2>${report(t)}<p class="how"><a class="btn" href="#injuries-${t.toLowerCase()}">${n ? `See ${n} on injured reserve and other lists` : 'Full injury page'}</a></p>` };
+  // On a team's own page: who may miss the next game, with a way to the full report and to that game.
+  const team = t => { const x = injuriesOf(t), n = x.lists.length, g = ALLG.find(g => !g.final && !waiting(g) && [g.away, g.home].includes(t)), some = x.rows.slice(0, 6), more = x.rows.length - some.length;
+    return `<div class="bar"><h2>Injury report</h2></div><p class="how">${x.week ? `${wkName(x.week)}${x.week < NOW && g ? `. The ${wkName(NOW)} report is not in yet` : ''}.` : ''}${g ? ` Next game: <a href="#game-${g.id}">${g.home === t || g.week === 22 ? 'vs' : 'at'} ${T[g.home === t ? g.away : g.home].name}, ${g.day}, ${g.short}</a>.` : ''}</p>${some.length ? table(some) : none(t, x)}<p class="how tohurt"><a class="btn" href="#injuries-${t.toLowerCase()}">${more > 0 ? `See ${more} more and injured reserve` : n ? `See ${n} on injured reserve and other lists` : 'Full injury page'}</a></p>` };
   // On the preview of a game.
   const preview = g => g.week === week && !g.final ? `<div class="w allw"><h2>Injuries</h2><div class="divs hurts">${block(g.away)}${block(g.home)}</div>${NOTE}</div>` : '';
   // One line under a player's name.
