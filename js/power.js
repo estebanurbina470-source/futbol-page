@@ -14,6 +14,6 @@ const makePower = ({ esc, team2, crumbs, PLAYERS, NFL }) => {
       <a class="who1" href="#team-${t.toLowerCase()}"><span class="club" style="${team2({ team: t })}" aria-hidden="true">${crestOf(t)}</span><span><b>${NFL.name(t)}</b><small>${rec}</small></span></a>
       <div><p>${rich(blurb, t)}</p>${take ? `<blockquote><b>${POWER.by || "The author"}’s take</b>${esc(take)}</blockquote>` : ''}<small>${next(t, e.week)}</small></div></li>`).join('')}</ol>
       ${POWERS.length > 1 ? `<div class="row">${POWERS.filter(x => x !== e).map(x => `<a class="btn" href="#power-${x.week}">After Week ${x.week}</a>`).join('')}</div>` : ''}
-      <p class="note">The order blends record, betting lines, results and EPA per play, with recent games counting more. Data: nflverse (CC BY 4.0).</p></div>`;
+      <p class="note">The order starts from record, betting lines, results and EPA per play, with recent games counting more. A few teams are then moved by judgment. Data: nflverse (CC BY 4.0).</p></div>`;
   };
 };
