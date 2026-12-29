@@ -1,8 +1,8 @@
 /* The weekly power rankings, newest first. tools/power.py gives the numbers and a starting order, which is then adjusted by judgment; the words are checked by hand against the same data.
    One line per team: team, record at the time, the blurb and, once there is one, the author's own take. Only the author writes takes.
    `by` is the author's name as they want it shown. An edition stays off the site until `live` is true. */
-const POWER = { by: 'The Playcaller', editions: [
-  { week: 16, date: 'December 29, 2026', live: false, teams: [
+const POWER = { by: BRAND.name, editions: [
+  { week: 16, date: 'December 29, 2026', live: true, teams: [
     ['SF', '13-2', 'Kansas City held them to nine points on Sunday and they keep the top spot anyway. They scored at least 20 in each of their first 14 games, no offense gains more yards per play, and they are 5-0 when the final margin is eight points or fewer.'],
     ['BUF', '13-2', 'They were 14 points down to the Bears and trailed in Denver with 1:17 left, and won both. Josh Allen has 11 touchdown passes and no interceptions in the last three games. The worry is a turnover margin of minus eight for the season.'],
     ['SEA', '10-5', 'Four straight wins, and nobody allows fewer yards per play. Jaxon Smith-Njigba leads the league with 1,734 receiving yards, 300 more than anyone else. Both losses to the 49ers were by three points, and that is why they are chasing a wild card and not the division.'],
