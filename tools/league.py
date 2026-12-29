@@ -262,13 +262,20 @@ for r in q.head(6).itertuples():
         name, text = r.rusher_player_id, f'{full.get(r.rusher_player_id, r.rusher_player_name)} ran {y} yards{end}'
     else: continue
     nm = full.get(name, '')
-    plays.append([r.posteam, r.defteam, text, 'overtime' if r.qtr > 4 else f'{["first", "second", "third", "fourth"][int(r.qtr) - 1]} quarter, {r.time.lstrip("0") if r.time[:2] != "00" else r.time[1:]} left', round(100 * float(r.wpa)), tag(nm, who.pos.get(name)), round(100 * float(r.wp))])
+    plays.append([r.posteam, r.defteam, text, 'overtime' if r.qtr > 4 else f'{["first", "second", "third", "fourth"][int(r.qtr) - 1]} quarter, {r.time.lstrip("0") if r.time[:2] != "00" else r.time[1:]} left', round(100 * float(r.wpa)), tag(nm, who.pos.get(name)), round(100 * float(r.wp)),
+                  [r.play_type, int(r.yardline_100), int(r.kick_distance) if r.play_type == 'field_goal' else y, int(r.air_yards) if r.play_type == 'pass' and pd.notna(r.air_yards) else None, {'left': 0, 'middle': 1, 'right': 2}.get(r.pass_location if r.play_type == 'pass' else r.run_location, 1)]])  # for the drawing: how, yards from the end zone, yards gained, yards in the air, side
 
 utc = lambda x: datetime.fromisoformat(f'{x.gameday}T{x.gametime}').replace(tzinfo=ZoneInfo('America/New_York')).astimezone(ZoneInfo('UTC')).strftime('%Y-%m-%dT%H:%MZ')
 games = [[int(x.week), x.gameday, datetime.fromisoformat(f'{x.gameday}T{x.gametime}').strftime('%-I:%M %p'), utc(x), x.away_team, x.home_team]
          + ([int(x.away_score), int(x.home_score), int(x.overtime), round(float(x.spread_line), 1)] if pd.notna(x.home_score) else []) for x in g.itertuples()]
+flow = {}
+for gid, d in every[every.home_wp.notna() & every.play_type.notna()].groupby('game_id'):
+    # The home team's chance of winning at the end of every second minute, in percent, then each play of overtime. The last number is how it ended.
+    r, reg = ended[ended.game_id == gid].iloc[0], d[d.qtr < 5]
+    f = [int(round(100 * float((reg[reg.game_seconds_remaining >= 3600 - 120 * k].home_wp if k else reg.home_wp.head(1)).iloc[-1]))) for k in range(30)]
+    flow[gid] = f + [int(round(100 * float(v))) for v in d[d.qtr > 4].home_wp.iloc[::3]] + [100 if r.home_score > r.away_score else 0 if r.home_score < r.away_score else 50]
 heads, told = story.write(every, box, ended, g, {t: n for c in CLUBS.values() for t, n in c.items()}, folder, year)
-out = dict(week=WEEK, show=int(SHOW), season=year, through=datetime.fromisoformat(ended.gameday.max()).strftime('%a, %b %-d'), divs=divs, seeds=seeds, power=POWER, stars=stars, heads=heads, told=told, plays=plays, leaders=leaders, tables=tables, best=top, teams=teams, coaches=coaches.staff(folder, g, done, b), duels=coaches.duels(folder, g), lines=lines)
+out = dict(week=WEEK, show=int(SHOW), season=year, through=datetime.fromisoformat(ended.gameday.max()).strftime('%a, %b %-d'), divs=divs, seeds=seeds, power=POWER, stars=stars, heads=heads, told=told, plays=plays, flow=flow, leaders=leaders, tables=tables, best=top, teams=teams, coaches=coaches.staff(folder, g, done, b), duels=coaches.duels(folder, g), lines=lines)
 js = f'/* Made by tools/league.py. The {year} season through {out["through"]}. Data: nflverse (CC BY 4.0). Standings and seeds are our own count, with the NFL tiebreakers. */\nconst LEAGUE = {{\n'
 js += ''.join(f'  {json.dumps(k)}: {json.dumps(v)},\n' for k, v in out.items() if k != 'lines') + '  "lines": {\n' + ',\n'.join(f'    {json.dumps(k)}: {json.dumps(v)}' for k, v in lines.items()) + '\n  },\n' + '  "games": [\n' + ',\n'.join('    ' + json.dumps(x) for x in games) + '\n  ]\n};\n'
 open('js/league.js', 'w').write(js)
