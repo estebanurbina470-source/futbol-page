@@ -10,6 +10,7 @@ import re
 import sys
 import numpy as np
 import pandas as pd
+import injuries
 import lines as line_up
 import schedule
 
@@ -118,3 +119,5 @@ js += ',\n'.join(f'  {json.dumps(t)}: [\n' + ',\n'.join('    ' + json.dumps(x, s
 open('js/roster.js', 'w').write(js)
 kinds = now.kind.value_counts().to_dict()
 print(f'{len(now)} on rosters ({kinds.get(0, 0)} on teams, {kinds.get(1, 0)} reserve, {kinds.get(2, 0)} practice), {len(js) // 1000} KB of names, {max(map(len, text.values())) // 1000} KB for the largest team, {len(paged)} of {len(pages)} full pages')
+
+print(injuries.write(folder, year, ros, now, key, league['week'], ended, snap))
