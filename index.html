@@ -9,9 +9,11 @@
 <link rel="icon" href="img/logo-icon.svg">
 <meta name="claude:search" content="A working prototype of an NFL site. The home page opens on the lead story with the news beside it, then rows of picture cards for plays, games, fantasy and league leaders, and a menu of seven sections: News, Scores, Standings, Stats, Teams, Fantasy and a playoff simulator, where a person picks winners through to the champion, and a Fantasy section with start or sit calls, rankings, matchups and private leagues. Every finished game, all 32 teams, rostered players and head coaches have a page. Real stats and final scores from the 2026 season. White cards on light grey, with a dark look one tap away.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Kanit:ital,wght@1,800&family=Libre+Franklin:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/site.css?v=d9632e4a">
+<link rel="stylesheet" href="css/site.css?v=1bb92c83">
+<link rel="prefetch" as="script" id="replayjs" href="js/replay.js?v=d4375695">
 </head>
 <body>
+<aside id="alert" aria-label="Big play alert" hidden></aside>
 <section id="scores" aria-label="Scores">
   <a id="when" href="#scores-all"></a>
   <div id="strip" tabindex="0" role="group" aria-label="All games this week"></div>
@@ -54,9 +56,10 @@
 <script src="js/people.js?v=e6f4513a"></script>
 <script src="js/injurylist.js?v=c74ff921"></script>
 <script src="js/injuries.js?v=1b2094ce"></script>
-<script src="js/nfl.js?v=7a779a1a"></script>
+<script src="js/nfl.js?v=d9a87296"></script>
 <script src="js/powerlist.js?v=c1e1bd5b"></script>
 <script src="js/power.js?v=b597549d"></script>
-<script src="js/app.js?v=e363797c"></script>
+<script src="js/bigplay.js?v=ff6d7dd6"></script>
+<script src="js/app.js?v=d32a50d4"></script>
 <script defer src="js/roster.js?v=cff10be8"></script>
 </body>

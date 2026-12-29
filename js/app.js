@@ -445,6 +445,8 @@ function redraw(what, t) {
 }
 const NFL = makeNFL({ $, esc, photo, team2, face, chip, grade, nth, cap, signed, crumbs, grid, st, PLAYERS, SKIP, waiting, credit, last, GROUP, ONE, season, LOG, store, redraw, closeCall: () => opener() });
 Object.assign(PAGES, { person: NFL.people.person, news: NFL.news, headcoach: NFL.people.coach, home: NFL.home, scores: NFL.scores, standings: NFL.standings, playoffs: NFL.playoffs, index: () => morePage(), stats: NFL.stats, teams: NFL.teams, oneteam: t => NFL.club(t, clubTab), injuries: NFL.injuries.page });
+const BIGPLAY = makeBig({ $, NFL, calm });
+PAGES.play = id => BIGPLAY.own(id) ? BIGPLAY.page() : crumbs('This play has moved on', '<a href="#scores-all">All scores</a>') + '<div class="w"><p class="none">The big play changes every week. The game reports keep the plays that decided each game.</p></div>';
 if (POWERS.length) PAGES.power = makePower({ esc, team2, crumbs, PLAYERS, NFL });
 /* The map of the site: every section with its pages. The menus, the row of links on top of a section, the More page and the footer all read it.
    A page shows up here once it exists in PAGES. */
@@ -460,7 +462,7 @@ const SECTIONS = [
 const FANTASY = SECTIONS.find(s => s[0] === 'fantasy')[2], KINDS5 = ['passing', 'rushing', 'receiving', 'defense', 'kicking'];
 const fantasyPlayer = () => view === 'player' && mode === 'fantasy', isFantasy = () => FANTASY.some(([k]) => k === view) || fantasyPlayer();
 // The section a page belongs to, and which of its pages is open.
-const section = () => isFantasy() ? 'fantasy' : ['report', 'scores'].includes(view) ? 'scores-all' : ['oneteam', 'headcoach', 'person', 'player', 'teams'].includes(view) ? 'teams' : ['power', 'injuries', 'news'].includes(view) ? 'news' : view;
+const section = () => isFantasy() ? 'fantasy' : ['report', 'scores', 'play'].includes(view) ? 'scores-all' : ['oneteam', 'headcoach', 'person', 'player', 'teams'].includes(view) ? 'teams' : ['power', 'injuries', 'news'].includes(view) ? 'news' : view;
 const pageKey = () => view === 'stats' ? KINDS5.includes(arg) ? 'stats-passing' : arg ? 'stats-' + arg : 'stats' : ['standings', 'playoffs'].includes(view) && arg ? `${view}-${arg}` : view;
 const fanbar = () => { const [h, t, l] = SECTIONS.find(s => s[0] === section()) || [], on = pageKey(); if (!l || l.length < 2 || section() === 'teams') return '';
   return `<div class="sub" role="group" aria-label="${t} pages"><div class="w"><b>${t}</b>${l.map(([k, n]) => `<a href="#${k}" ${k === on ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</div></div>${isFantasy() && NFL.over ? `<p class="w done">The fantasy season is over. These are the final numbers from ${WEEK}.</p>` : ''}` };
@@ -475,12 +477,13 @@ const morePage = () => crumbs('All sections', '') + `<div class="w allw"><div cl
 // One step up from a page that has no menu entry of its own.
 const trail = () => { const up = (h, t) => `<div class="trail"><div class="w"><a href="#${h}">${t}</a></div></div>`, team = t => up('team-' + t.toLowerCase(), NFL.name(t));
   if (view === 'report') { const w = +arg.split('_')[1]; return w ? up('scores-' + w, `${NFL.wkName(w)} scores`) : '' }
+  if (view === 'play') return up('game-' + arg, 'Full game report');
   if (view === 'oneteam') return up('teams', 'All teams'); if (view === 'headcoach') return team(arg);
   if (view === 'player') return mode === 'fantasy' ? up('rankings-' + player().pos.toLowerCase(), `${player().pos} rankings`) : team(player().team);
   if (view === 'person') { const p = NFL.people.get(arg); return p ? team(p.team) : '' } return '' };
 function draw() {
-  const typed = $('#q')?.value;
-  $('#page').innerHTML = fanbar() + trail() + PAGES[view](arg); $('#page').className = view; document.querySelectorAll('.reel').forEach(paging);
+  const typed = $('#q')?.value; BIGPLAY.leave();
+  $('#page').innerHTML = fanbar() + trail() + PAGES[view](arg); $('#page').className = view; document.querySelectorAll('.reel').forEach(paging); if (view === 'play') BIGPLAY.mount();
   if (fantasyPlayer()) { sync(); if (typed) $('#q').value = typed; $('#log').scrollTop = 1e6 }
 }
 function show() {
@@ -489,7 +492,7 @@ function show() {
   // A player opened from a Fantasy page keeps the fantasy view. Everyone else sees the season.
   if (slug && PLAYERS[slug]) { mode = tab1 === 'fantasy' || tab1 !== 'season' && isFantasy() ? 'fantasy' : 'season'; view = 'player'; pid = slug } else if (slug) { view = 'person'; arg = slug } else if (leagues.owns(h)) view = 'leagues'; else if (h.startsWith('rankings')) { view = 'rankings'; arg = h.slice(9).toUpperCase() } else {
     const [a, b] = h.split('-'); arg = '';
-    if (a === 'game') { view = 'report'; arg = b } else if (a === 'scores') { view = 'scores'; arg = b } else if (a === 'playoffs') { view = a; arg = b } else if (a === 'news' || a === 'injuries' && PAGES.injuries || a === 'power' && PAGES.power) { view = a; arg = b || '' } else if (a === 'standings' && ['simulator', 'playoffs'].includes(b)) { view = 'playoffs'; arg = b === 'simulator' ? 'season' : 'picture' } else if (a === 'standings' || a === 'stats') { view = a; arg = b } else if (a === 'coach' && TEAMS[b?.toUpperCase()]) { view = 'headcoach'; arg = b.toUpperCase() } else if (a === 'team' && TEAMS[b?.split('/')[0].toUpperCase()]) { const [t, k = ''] = b.split('/'); view = 'oneteam'; arg = t.toUpperCase(); clubTab = NFL.tabs1.some(x => x[0] === k) ? k : '' }
+    if (a === 'game' || a === 'play') { view = a === 'game' ? 'report' : 'play'; arg = b } else if (a === 'scores') { view = 'scores'; arg = b } else if (a === 'playoffs') { view = a; arg = b } else if (a === 'news' || a === 'injuries' && PAGES.injuries || a === 'power' && PAGES.power) { view = a; arg = b || '' } else if (a === 'standings' && ['simulator', 'playoffs'].includes(b)) { view = 'playoffs'; arg = b === 'simulator' ? 'season' : 'picture' } else if (a === 'standings' || a === 'stats') { view = a; arg = b } else if (a === 'coach' && TEAMS[b?.toUpperCase()]) { view = 'headcoach'; arg = b.toUpperCase() } else if (a === 'team' && TEAMS[b?.split('/')[0].toUpperCase()]) { const [t, k = ''] = b.split('/'); view = 'oneteam'; arg = t.toUpperCase(); clubTab = NFL.tabs1.some(x => x[0] === k) ? k : '' }
     else view = { matchups: 'matchups', team: 'team', teams: 'teams', fantasy: 'fantasy', about: 'about', more: 'index' }[h] || 'home';
   }
   if (fantasyPlayer() && !logOf(pid).length) {
@@ -501,7 +504,7 @@ function show() {
   if (fantasyPlayer() && logOf(pid).length < 3) $('#log').scrollTop = 0;
   const tab = view === 'index' || view === 'about' ? 'more' : section(), top = [...document.querySelectorAll('nav .nv > a')], phone = ['home', 'scores-all', 'playoffs', 'fantasy'].includes(tab);
   for (const a of top) a.hash === '#' + tab || !phone && a.hash === '#more' ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
-  scrollTo(0, 0); hush();
+  BIGPLAY.alert(); scrollTo(0, 0); hush();
 }
 const go = h => { if (location.hash.slice(1) === h) show(); else location.hash = h }, open = id => go('player-' + id);
 const hush = () => { $('#found').hidden = true; $('#find').setAttribute('aria-expanded', false) };
@@ -517,7 +520,7 @@ function find() {
   if (!$('#found').innerHTML) $('#found').innerHTML = `<p>${NFL.people.ready() ? 'No team, player or coach matches.' : 'Still loading the names. Try again in a moment.'}</p>`;
   $('#found').hidden = false; $('#find').setAttribute('aria-expanded', true);
 }
-const ACT = { ...leagues.act,
+const ACT = { ...leagues.act, ...BIGPLAY.act,
   next: () => next(), rest: () => next(true), q: b => ask(b.textContent), open: b => open(b.dataset.b), swap: b => swap(b.dataset.in),
   cmp: b => add({ t: 'cmp', b: b.dataset.b }),
   fact: b => { const k = b.dataset.b, m = NFL.stepOn(k); if (!m) return; $('#tlog').insertAdjacentHTML('beforeend', NFL.bubble(m)); $('#steps').innerHTML = NFL.chips(k); $('#tlog').lastElementChild.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' }); $('#steps .btn')?.focus({ preventScroll: true }) }, deep: () => { add({ t: 'deep' }); sync() }, todeep: () => $('.deep').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }),
@@ -576,7 +579,7 @@ function boot(d) {
   if (d?.st) Object.assign(st, d.st);
   const saved = store.get('lineup-2026');
   if (saved && SLOTS.every(s => mine(saved[s.id]) && PLAYERS[saved[s.id]].pos === s.pos) && new Set(Object.values(saved)).size === SLOTS.length) st.lineup = saved;
-  show(); if (d?.typed && $('#q')) $('#q').value = d.typed;
+  BIGPLAY.alert(true); show(); if (d?.typed && $('#q')) $('#q').value = d.typed;
   if (d && $('#log')) $('#log').scrollTop = 1e6;
   strip();
 }
