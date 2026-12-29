@@ -270,9 +270,8 @@ const makeNFL = kit => {
   // The overview answers three things: how the season is going, what is next and who matters.
   function overview(t, played, line) {
     const done = played.filter(g => g.final), was = done.at(-1), next = played.find(g => !g.final && !waiting(g)), i = Math.max(0, Math.min(done.length - 3, played.length - 6)), told = [...done].reverse().slice(1, 5);
-    return `<div class="w club2"><section>${was || next ? `<div class="games two1">${[was && ['Last game', was], next && ['Next game', next]].filter(Boolean).map(([h, g]) => `<div><div class="bar"><h2>${h}</h2><small>${wkName(g.week)}</small></div>${card(g)}</div>`).join('')}</div>` : ''}
+    return `<div class="w club2"><section>${injuries.team(t)}${was || next ? `<div class="games two1">${[was && ['Last game', was], next && ['Next game', next]].filter(Boolean).map(([h, g]) => `<div><div class="bar"><h2>${h}</h2><small>${wkName(g.week)}</small></div>${card(g)}</div>`).join('')}</div>` : ''}
         <div class="bar"><h2>${T[t].div}</h2><a class="more" href="#standings">Standings</a></div>${table('', t, L.divs[T[t].div]).replace('<h2></h2>', '')}
-        ${injuries.team(t).replace(/<h2>.*?<\/h2>/, '<div class="bar">$&</div>')}
         ${told.length ? `<div class="bar"><h2>Earlier this season</h2><a class="more" href="#news-${t.toLowerCase()}">All ${T[t].name} news</a></div><ul class="feed small1">${told.map(g => item(g, t)).join('')}</ul>` : ''}</section>
       <section><div class="bar"><h2>Schedule</h2><a class="more" href="${teamAt(t, 'schedule')}">All games</a></div><ol class="sched">${played.slice(i, i + 6).map(g => line(g)).join('')}</ol>
         <div class="bar"><h2>Team leaders</h2><a class="more" href="${teamAt(t, 'stats')}">Team stats</a></div>${teamLeaders(t)}
