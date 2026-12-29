@@ -9,7 +9,7 @@ import os
 import re
 import sys
 
-NAMES = {'stats.js': ['INFO', 'POOLS', 'ALLOWED', 'PLAYERS', 'GAMES'], 'league.js': ['LEAGUE'], 'advanced.js': ['ADV_OF', 'ADV_NORM', 'ADV']}
+NAMES = {'stats.js': ['INFO', 'POOLS', 'ALLOWED', 'PLAYERS', 'GAMES'], 'league.js': ['LEAGUE'], 'advanced.js': ['ADV_OF', 'ADV_NORM', 'ADV'], 'injurylist.js': ['INJURIES']}
 
 
 def read(folder):
@@ -38,7 +38,7 @@ def problems(new, old):
     need = lambda ok, why: ok or bad.append(why)
     gaps = [p for k in new if k.isupper() for p in holes(new[k], k)]
     need(not gaps, f'{len(gaps)} values are not numbers, first {gaps[:3]}')
-    for f in NAMES: need(new[f] > .6 * old[f], f'{f} shrank from {old[f]} to {new[f]} bytes')
+    for f in NAMES: need(new[f] > (.3 if f == 'injurylist.js' else .6) * old[f], f'{f} shrank from {old[f]} to {new[f]} bytes')
     final = lambda x: {(g[0], g[4], g[5]): g[6:8] for g in x['games'] if len(g) > 6}
     a, b = final(O), final(L)
     need(new['INFO']['season'] == L['season'] == O['season'], 'the season changed')
@@ -75,6 +75,14 @@ def problems(new, old):
     for k in ('pa', 'blitz', 'box', 'drop', 'epa'):  # how many plays each advanced number rests on, among players in both
         n, o = (sum(x['ADV'][p][k][2] for p in both if k in new['ADV'][p] and k in old['ADV'][p]) for x in (new, old))
         need(n >= .97 * o, f'advanced stat {k} rests on {n} plays, down from {o}')
+    # The injury report. It empties out between the last game of a week and the first reports of the next, so only the season's shape is checked.
+    H = new['INJURIES']
+    need(H['week'] == L['week'] and set(H['teams']) == set(L['teams']), 'the injury report is for another week or misses a team')
+    need(sum(L['week'] - t['week'] <= 2 for t in H['teams'].values()) >= (28 if L['week'] <= 18 else 0), 'the injury reports are weeks old')
+    need(all(r[4] in (-1, 0, 1, 2) and r[5] in ('', 'Out', 'Doubtful', 'Questionable') for t in H['teams'].values() for r in t['rows']), 'an injury report has a word the site does not know')
+    need(sum(bool(r[3]) for t in H['teams'].values() for r in t['rows']) >= .8 * sum(len(t['rows']) for t in H['teams'].values()), 'most injuries are missing from the injury report')
+    pages_ = {k for t in new['SQUADS'].values() for k in t}
+    need(all(r[2] in pages_ for t in H['teams'].values() for r in t['rows'] + t['lists']), 'an injured player has no page')
     # The full rosters and the coaches
     R, S, clubs = new['ROSTER'], new['SQUADS'], set(L['teams'])
     need(R['mark'] == new['mark'], 'the roster list and the team files are not from the same run')

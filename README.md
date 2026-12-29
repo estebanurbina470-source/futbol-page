@@ -23,6 +23,7 @@ Open `index.html` in a browser. There is nothing to install or build. Typed open
 - `js/advanced.js`: advanced stats, made by `tools/advanced.py` from nflverse play-by-play and FTN Data charting. Shared under CC BY-SA 4.0. `js/deep.js` explains and draws them.
 - `tools/stats.py`: works out the six stats and the score. `tools/check.py` tests the score on a season.
 - `js/app.js`: the score, charts, analyst chat and pages. `SECTIONS` in it is the map of the site: the menus, the links on top of each section, the More page and the footer are all made from it, so a new page needs one line there.
+- `js/injurylist.js`: the injury report and reserve lists, made by `tools/injuries.py` (called by `tools/roster.py`) from the nflverse injury and roster files. `js/injuries.js` draws them, and `injuriesOf(team)` gives the rows of one team.
 - `img/`: the logo.
 - `css/site.css`: the design, with colours and fonts at the top.
 
