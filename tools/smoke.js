@@ -5,17 +5,20 @@ const { chromium } = (() => { try { return require('playwright') } catch { retur
 const url = 'file://' + path.resolve(process.argv[2] || '.', 'index.html');
 
 (async () => {
-  const browser = await chromium.launch(process.env.CHROME_CHANNEL ? { channel: process.env.CHROME_CHANNEL } : {}), bad = new Set();
+  const browser = await chromium.launch(process.env.CHROME_CHANNEL ? { channel: process.env.CHROME_CHANNEL } : {}), bad = new Set(); let slowest = [0, 'none'];
   await Promise.all([0, 1, 3, 7].map(async days => {
     const page = await browser.newPage({ viewport: { width: 360, height: 740 } });
     page.on('pageerror', e => bad.add(`${e.message.split('\n')[0]} (${days} days ahead)`));
     await page.route(/^https?:/, r => r.abort());
     await page.addInitScript(ms => { const D = Date; window.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + ms) } static now() { return D.now() + ms } } }, days * 864e5);
     await page.goto(url);
-    const out = await page.evaluate(async full => {
+    const { out, slow } = await page.evaluate(async full => {
       const out = [], teams = Object.keys(TEAMS), ids = Object.keys(PLAYERS), wait = () => new Promise(r => setTimeout(r, 5));
       const pages = ['home', 'scores-all', 'standings', 'playoffs', 'playoffs-season', 'playoffs-picture', 'standings-playoffs', 'standings-simulator', 'more', 'stats', 'stats-rushing', 'stats-receiving', 'stats-defense', 'stats-kicking', 'stats-teams', 'stats-coaches', 'teams', 'injuries', 'injuries-reserve', ...teams.map(t => 'injuries-' + t.toLowerCase()), 'fantasy', 'rankings', 'rankings-te', 'matchups', 'team', 'leagues', 'about', ...(POWERS.length ? ['power'] : []),
         ...LEAGUE.games.map(g => 'scores-' + g[0]).filter((x, i, a) => a.indexOf(x) === i), ...teams.map(t => 'team-' + t.toLowerCase()), ...teams.map(t => 'coach-' + t.toLowerCase()), ...(full ? ids : ids.slice(0, 12)).flatMap(i => [`player-${i}/season`, `player-${i}/fantasy`])];
+      // A file that is fetched when its page opens gets 20 seconds. On GitHub's machine one now and then takes several. The slowest is printed at the end.
+      let slow = [0, 'none'];
+      const loaded = async text => { const start = performance.now(); do await wait(); while (text.test(document.querySelector('#page').innerText) && performance.now() - start < 2e4); const s = (performance.now() - start) / 1e3; if (s > slow[0]) slow = [s, location.hash] };
       const look = name => { const el = document.querySelector('#page'), t = el.innerText;
         if (t.length < 150) out.push(`${name} is empty`);
         if (/\bNaN\b|undefined|\bnull\b|Infinity/.test(t)) out.push(`${name} shows a hole`);
@@ -24,11 +27,11 @@ const url = 'file://' + path.resolve(process.argv[2] || '.', 'index.html');
       // Everyone on a roster, opened from his team's page. On the other days a few from each team.
       for (const t of teams) {
         location.hash = 'team-' + t.toLowerCase(); await wait(); const l = [...document.querySelectorAll('.mates a')].map(a => a.hash.slice(1)); if (l.length < 44) out.push(`the roster of ${t} has ${l.length} players`);
-        for (const p of full ? l : l.filter((_, i) => i % 23 === 0)) { location.hash = p; for (let i = 0; i < 400 && (i < 1 || /Loading his numbers/.test(document.querySelector('#page').innerText)); i++) await wait(); look(p); if (/could not load|Loading his|not found/.test(document.querySelector('#page').innerText)) out.push(`${p} did not load`) }
+        for (const p of full ? l : l.filter((_, i) => i % 23 === 0)) { location.hash = p; await loaded(/Loading his numbers/); look(p); if (/could not load|Loading his|not found/.test(document.querySelector('#page').innerText)) out.push(`${p} did not load`) }
       }
       // The report on every finished game. On the other days a few, and the games still to come.
       for (const g of LEAGUE.games.filter((g, i) => full ? 1 : i % 40 === 0 || g.length < 7)) {
-        const id = `${LEAGUE.season}_${String(g[0]).padStart(2, '0')}_${g[4]}_${g[5]}`; location.hash = 'game-' + id; for (let i = 0; i < 400 && (i < 1 || /Loading the report/.test(document.querySelector('#page').innerText)); i++) await wait(); look('the game ' + id);
+        const id = `${LEAGUE.season}_${String(g[0]).padStart(2, '0')}_${g[4]}_${g[5]}`; location.hash = 'game-' + id; await loaded(/Loading the report/); look('the game ' + id);
         if (g.length > 6 && !document.querySelector('.drives')) out.push(`${id} has no report`) }
       // The simulator counts seeds by itself, so it has to agree with the standings. Then play the season out twice.
       const odds = makeOdds(LEAGUE), own = odds.seeds(...odds.scores(() => null)).map(l => l.map(i => odds.ID[i]).join());
@@ -39,15 +42,15 @@ const url = 'file://' + path.resolve(process.argv[2] || '.', 'index.html');
       // Every link inside the site has to open a page of its own, not fall back to home.
       for (const p of ['home', 'more', 'injuries', 'injuries-reserve', 'playoffs', 'playoffs-picture', 'standings', 'fantasy', 'scores-all']) { location.hash = p; await wait(); const to = [...new Set([...document.querySelectorAll('a[href^="#"]')].map(a => a.hash.slice(1)))]; for (const h of to) { location.hash = h; await new Promise(r => setTimeout(r)); if (h && h !== 'home' && document.querySelector('#page').className === 'home') out.push(`${p} links to ${h}, which does not exist`) } }
       for (const t of full ? teams : teams.slice(0, 6)) { location.hash = 'team-' + t.toLowerCase(); await wait(); document.querySelector('[data-do=fav]')?.click(); location.hash = 'home'; await wait(); document.querySelector('[data-do=news][data-b=team]').click(); look('home for ' + t); if (!document.querySelector('.mine1')) out.push('no team on home for ' + t) }
-      return out;
+      return { out, slow };
     }, days === 0);
-    out.forEach(x => bad.add(`${x} (${days} days ahead)`));
+    out.forEach(x => bad.add(`${x} (${days} days ahead)`)); if (slow[0] > slowest[0]) slowest = slow;
   }));
   if (!bad.size && process.env.FACTS) {
     const page = await browser.newPage(); await page.route(/^https?:/, r => r.abort()); await page.goto(url);
     require('fs').writeFileSync(process.env.FACTS, JSON.stringify(await page.evaluate(() => siteFacts()), null, 1) + '\n');
   }
   await browser.close();
-  console.log(bad.size ? [`${bad.size} problems on the pages:`, ...[...bad].slice(0, 20)].join('\n') : 'Every page opens');
+  console.log(bad.size ? [`${bad.size} problems on the pages:`, ...[...bad].slice(0, 20)].join('\n') : `Every page opens. Slowest file: ${slowest[0].toFixed(1)} s, ${slowest[1]}`);
   process.exit(bad.size ? 1 : 0);
 })();
