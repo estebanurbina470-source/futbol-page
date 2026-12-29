@@ -77,12 +77,14 @@ const makeOdds = (L, SPOTS = 7, FUZZ = 4) => {
 const makeSim = ({ L, T, ALLG, ROUND, badge, star, photo, team2, conf, over, waiting, store, mine, $ }) => {
   const O = makeOdds(L), KEY = `simulator-${L.season}`, SEASONS = 4000, SIDES = ['AFC', 'NFC'], id = i => O.ID[i];
   // One entry for each picked game: the winner, and 1 if the simulator chose it.
-  let picks = store.get(KEY) || {}, odds = null, base = null, turn = 0, side = 0, step = 0;
+  // Two ways to play: the bracket with today's seeds, or every game left on the schedule. Each keeps its own picks.
+  const keyOf = m => m === 'bracket' ? KEY + '-bracket' : KEY;
+  let mode = 'season', picks = store.get(KEY) || {}, odds = null, base = null, turn = 0, side = 0, step = 0;
   const open = ALLG.filter(g => g.week < 19 && !g.score), WEEKS = [...new Set(open.map(g => g.week))], left = w => open.filter(g => (!w || g.week === w) && !pickOf(g.id));
   const slot = (w, a, h) => `${w}-${[id(a), id(h)].sort().join('-')}`;
   const pickOf = k => { const p = picks[k]; return p && T[p[0]] ? p : null };
   const reg = k => { const p = pickOf(k); return p ? O.ix[p[0]] : null }, post = (w, a, h) => { const p = pickOf(slot(w, a, h)), i = p && O.ix[p[0]]; return i === a || i === h ? i : null };
-  const now = () => { const S = O.seeds(...O.scores(reg)), full = !left().length; return { S, full, B: full ? O.bracket(S, (w, a, h) => O.known(w, a, h) ?? post(w, a, h)) : null } };
+  const now = () => { const quick = mode === 'bracket', S = O.seeds(...O.scores(quick ? () => null : reg)), full = quick || !left().length; return { S, full, B: full ? O.bracket(S, (w, a, h) => O.known(w, a, h) ?? post(w, a, h)) : null } };
   const start = L.seeds && SIDES.map(c => L.seeds[c]);
 
   const side1 = (t, k, p, share, note, lock) => { const on = p?.[0] === t; return `<button data-do="simpick" data-k="${k}" data-b="${t}" aria-pressed="${on}" class="${on ? (p[1] ? 'auto' : 'on') : p ? 'off' : ''}" ${lock ? 'disabled' : ''}>${badge(t)}<span><b>${T[t].name}</b><small>${note}${share}</small></span></button>` };
@@ -91,12 +93,21 @@ const makeSim = ({ L, T, ALLG, ROUND, badge, star, photo, team2, conf, over, wai
     return `<li><p>${when}</p><div>${side1(a, k, p, score ? score[0] : pc(1 - c), n(a), score)}${side1(h, k, p, score ? score[1] : pc(c), n(h), score)}</div></li>` };
   const week = w => `<ul class="duels">${open.filter(g => g.week === w).map(g => duel(g.id, g.away, g.home, pickOf(g.id), waiting(g) ? 'Score not in yet' : `${g.day}, ${g.short}, ${g.time} ET`)).join('')}</ul>`;
 
+  // The bracket on its own: a column for each conference, and every round in view from the start.
+  function quick({ S, B }) {
+    const n = Object.values(B.rounds).flat().filter(x => x[2] != null).length, all = 13;
+    return `<div class="simtop"><p class="how">${n === all ? 'All 13 games picked.' : `Tap the winner of each game. Seeds as of ${L.through.split(', ')[1]}.`}</p><div>${n === all ? '' : '<button class="btn" data-do="simrest">Fill in the rest</button>'}<button class="btn" data-do="simclear" ${Object.keys(picks).length ? '' : 'disabled'}>Start over</button></div></div>
+      <p class="tally" role="status"><b>${n}</b> of ${all} picked<i style="width:${100 * n / all}%"></i></p>${rounds({ S, full: true, B })}`;
+  }
   function rounds({ S, full, B }) {
     if (!full) return `<div class="wait"><p>The bracket opens once every regular season game has a winner. ${left().length} ${left().length === 1 ? 'game is' : 'games are'} still open.</p><button class="btn go" data-do="simrest" data-b="reg">Fill in the regular season</button></div>`;
     const seeds = t => S[conf(t) === 'AFC' ? 0 : 1].indexOf(O.ix[t]) + 1, champ = B.champion == null ? null : id(B.champion), need = { 19: 6, 20: 4, 21: 2, 22: 1 };
     return `${champ ? `<div class="champ" style="${team2({ team: champ })}">${photo(star(champ), 1)}<p><small>Your Super Bowl champions</small><b>${T[champ].name}</b>Seed ${seeds(champ)} in the ${conf(champ)}</p></div>` : ''}
-      ${(champ ? [22, 21, 20, 19] : [19, 20, 21, 22]).map(w => { const l = B.rounds[w]; if (!l.length) return ''; return `<h2>${ROUND[w]}</h2><ul class="duels">${l.map(([a, h, x]) => { const g = ALLG.find(g => g.week === w && [g.away, g.home].includes(id(a)) && [g.away, g.home].includes(id(h))), done = g?.score, k = slot(w, a, h);
-        return duel(k, id(a), id(h), done ? [id(x), 0] : post(w, a, h) == null ? null : pickOf(k), done ? g.final : w === 22 ? 'Neutral field' : `At ${TEAMS[id(h)][0]}`, { neutral: w === 22, seeds, score: done && (g.away === id(a) ? g.score : [...g.score].reverse()) }) }).join('')}</ul>${l.length < need[w] ? '<p class="how">The other games appear as you pick the earlier winners.</p>' : ''}` }).join('')}`;
+      ${(champ ? [22, 21, 20, 19] : [19, 20, 21, 22]).map(w => { const l = B.rounds[w], quick = mode === 'bracket'; if (!l.length && !quick) return ''; const boxes = l => `<ul class="duels">${l.map(([a, h, x]) => { const g = ALLG.find(g => g.week === w && [g.away, g.home].includes(id(a)) && [g.away, g.home].includes(id(h))), done = g?.score, k = slot(w, a, h);
+        return duel(k, id(a), id(h), done ? [id(x), 0] : post(w, a, h) == null ? null : pickOf(k), done ? g.final : w === 22 ? 'Neutral field' : `At ${TEAMS[id(h)][0]}`, { neutral: w === 22, seeds, score: done && (g.away === id(a) ? g.score : [...g.score].reverse()) }) }).join('')}</ul>`;
+        if (!quick) return `<h2>${ROUND[w]}</h2>${boxes(l)}${l.length < need[w] ? '<p class="how">The other games appear as you pick the earlier winners.</p>' : ''}`;
+        const wait = '<p class="later">Finish the round before to see who plays.</p>';
+        return `<h2>${ROUND[w]}</h2>${w === 22 ? l.length ? boxes(l) : wait : `<div class="sides2">${SIDES.map((c, i) => { const own = l.filter(x => O.C[x[0]] === i); return `<section><h3>${c}</h3>${own.length ? boxes(own) : wait}${w === 19 ? `<p class="how">${T[id(S[i][0])].name}, the first seed, skip this round.</p>` : ''}</section>` }).join('')}</div>`}` }).join('')}`;
   }
 
   /* The chances: thousands of seasons, played in small bites so that the page never freezes. */
@@ -116,27 +127,32 @@ const makeSim = ({ L, T, ALLG, ROUND, badge, star, photo, team2, conf, over, wai
   }
   const strip = ({ S }) => `<div id="simbar">${SIDES.map((c, i) => `<div role="img" aria-label="${c} seeds: ${S[i].slice(0, 7).map((t, n) => `${n + 1} ${T[id(t)].name}`).join(', ')}"><b>${c}</b>${S[i].slice(0, 7).map(t => badge(id(t))).join('')}</div>`).join('')}</div>`;
   function body() {
+    if (mode === 'bracket') return quick(now());
     const x = now(), tabs = [...WEEKS, 'post']; if (!tabs.includes(step)) step = left().length ? WEEKS.find(w => left(w).length) : 'post';
     const next = step !== 'post' && !left(step).length ? tabs[tabs.indexOf(step) + 1] : null;
     return `<div class="simtop"><p class="how">${over ? 'Tap the winner of each game and play the bracket to the Super Bowl.' : 'Tap who wins each game that is left. The seeds and the chances follow your picks, all the way to the Super Bowl.'}</p><div><button class="btn go" data-do="simrest">${Object.values(picks).some(p => p[1]) ? 'Simulate again' : 'Simulate the rest'}</button><button class="btn" data-do="simclear" ${Object.keys(picks).length ? '' : 'disabled'}>Start over</button></div></div>${strip(x)}
       <div class="simgrid"><section>${WEEKS.length ? `<div class="steps" role="group" aria-label="Part of the season">${tabs.map(w => `<button data-do="simstep" data-b="${w}" ${w === step ? 'aria-current="true"' : ''}><b>${w === 'post' ? 'Playoffs' : `Week ${w}`}</b><small>${w === 'post' ? (x.B?.champion != null ? 'Done' : x.full ? 'Ready' : 'Later') : left(w).length ? `${left(w).length} open` : 'Done'}</small></button>`).join('')}</div>` : ''}
       ${step === 'post' ? rounds(x) : week(step)}${next ? `<button class="btn go full" data-do="simstep" data-b="${next}">Next: ${next === 'post' ? 'the playoffs' : `Week ${next}`}</button>` : ''}</section>${table(x)}</div>`;
   }
-  const view = () => { count(); return `<div class="w allw" id="sim">${body()}</div>` };
-  function draw(focus, top) { store.set(KEY, picks); $('#sim').innerHTML = body(); if (focus) $(focus)?.focus({ preventScroll: true }); if (top) { const y = $('.simgrid').getBoundingClientRect().top + scrollY - $('#simbar').offsetHeight - parseFloat(getComputedStyle($('#simbar')).top || 0) - 12; if (scrollY > y) scrollTo(0, y) } }
+  const view = (m = 'season') => { if (m !== mode) { mode = m; picks = store.get(keyOf(m)) || {}; step = 0 } if (mode === 'season') count(); else turn++; return `<div class="w allw" id="sim">${body()}</div>` };
+  function draw(focus, top) { store.set(keyOf(mode), picks); $('#sim').innerHTML = body(); if (focus) $(focus)?.focus({ preventScroll: true }); if (top) { const y = $('.simgrid').getBoundingClientRect().top + scrollY - $('#simbar').offsetHeight - parseFloat(getComputedStyle($('#simbar')).top || 0) - 12; if (scrollY > y) scrollTo(0, y) } }
   // One random season around the picks that are already there.
   function rest(only) {
     for (const k in picks) if (picks[k][1]) delete picks[k];
     const toss = (a, h, n) => Math.random() < O.chance(a, h, n) ? h : a;
-    for (const g of open) if (!pickOf(g.id)) picks[g.id] = [id(toss(O.ix[g.away], O.ix[g.home])), 1];
-    if (!only) O.bracket(O.seeds(...O.scores(reg)), (w, a, h) => { const x = O.known(w, a, h) ?? post(w, a, h); if (x != null) return x; const y = toss(a, h, w === 22); picks[slot(w, a, h)] = [id(y), 1]; return y });
+    if (mode === 'season') for (const g of open) if (!pickOf(g.id)) picks[g.id] = [id(toss(O.ix[g.away], O.ix[g.home])), 1];
+    if (!only) O.bracket(now().S, (w, a, h) => { const x = O.known(w, a, h) ?? post(w, a, h); if (x != null) return x; const y = toss(a, h, w === 22); picks[slot(w, a, h)] = [id(y), 1]; return y });
     step = 'post';
   }
+  // After a pick: new chances for the season, or up to the champion once the bracket is full.
+  const again = () => { if (mode === 'season') return count(); const c = $('#sim .champ'); if (c) c.scrollIntoView({ block: 'center' }) };
+  // Where the visitor's bracket stands, for the front page.
+  const state = () => { const m = over ? 'season' : 'bracket', was = [mode, picks]; mode = m; picks = store.get(keyOf(m)) || {}; const { B } = now(), l = Object.values(B.rounds).flat(); [mode, picks] = was; return { done: Object.keys(store.get(keyOf(m)) || {}).length && l.filter(x => x[2] != null).length, all: 13, champ: B.champion == null ? null : id(B.champion) } };
   const act = {
-    simpick: b => { const { k, b: t } = b.dataset, p = pickOf(k); if (p?.[0] === t && !p[1]) delete picks[k]; else picks[k] = [t, 0]; draw(`[data-k="${k}"][data-b="${t}"]`); count() },
-    simrest: b => { rest(b.dataset.b); draw('[data-do=simrest]', true); count() },
-    simclear: () => { picks = {}; step = 0; if (base) odds = base; draw('[data-do=simrest]'); count() },
+    simpick: b => { const { k, b: t } = b.dataset, p = pickOf(k); if (p?.[0] === t && !p[1]) delete picks[k]; else picks[k] = [t, 0]; draw(`[data-k="${k}"][data-b="${t}"]`); again() },
+    simrest: b => { rest(b.dataset.b); draw('[data-do=simrest]', mode === 'season'); again() },
+    simclear: () => { picks = {}; step = 0; if (base) odds = base; draw('[data-do=simrest]'); if (mode === 'season') count() },
     simstep: b => { step = +b.dataset.b || 'post'; draw(`.steps [data-b="${b.dataset.b}"]`, true) },
     simside: b => { side = +b.dataset.b; $('#simodds').outerHTML = table(now()); $(`[data-do=simside][data-b="${side}"]`).focus({ preventScroll: true }) } };
-  return { view, act, odds: O };
+  return { view, state, act, odds: O };
 };

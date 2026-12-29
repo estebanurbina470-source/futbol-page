@@ -14,7 +14,7 @@ const url = 'file://' + path.resolve(process.argv[2] || '.', 'index.html');
     await page.goto(url);
     const out = await page.evaluate(async full => {
       const out = [], teams = Object.keys(TEAMS), ids = Object.keys(PLAYERS), wait = () => new Promise(r => setTimeout(r, 5));
-      const pages = ['home', 'scores-all', 'standings', 'standings-playoffs', 'standings-simulator', 'stats', 'stats-rushing', 'stats-receiving', 'stats-defense', 'stats-kicking', 'stats-teams', 'stats-coaches', 'teams', 'fantasy', 'rankings', 'rankings-te', 'matchups', 'team', 'leagues', 'about',
+      const pages = ['home', 'scores-all', 'standings', 'playoffs', 'playoffs-season', 'playoffs-picture', 'standings-playoffs', 'standings-simulator', 'more', 'stats', 'stats-rushing', 'stats-receiving', 'stats-defense', 'stats-kicking', 'stats-teams', 'stats-coaches', 'teams', 'fantasy', 'rankings', 'rankings-te', 'matchups', 'team', 'leagues', 'about',
         ...LEAGUE.games.map(g => 'scores-' + g[0]).filter((x, i, a) => a.indexOf(x) === i), ...teams.map(t => 'team-' + t.toLowerCase()), ...teams.map(t => 'coach-' + t.toLowerCase()), ...(full ? ids : ids.slice(0, 12)).flatMap(i => [`player-${i}/season`, `player-${i}/fantasy`])];
       const look = name => { const el = document.querySelector('#page'), t = el.innerText;
         if (t.length < 150) out.push(`${name} is empty`);
@@ -34,6 +34,10 @@ const url = 'file://' + path.resolve(process.argv[2] || '.', 'index.html');
       const odds = makeOdds(LEAGUE), own = odds.seeds(...odds.scores(() => null)).map(l => l.map(i => odds.ID[i]).join());
       if (own[0] !== LEAGUE.seeds.AFC.join() || own[1] !== LEAGUE.seeds.NFC.join()) out.push('the simulator and the standings disagree on the seeds');
       location.hash = 'standings-simulator'; await wait(); if (document.querySelector('#sim')) { document.querySelector('.duels button:not(:disabled)').click(); for (let i = 0; i < 2; i++) { document.querySelector('[data-do=simrest]').click(); look('the simulated season'); if (!document.querySelector('.champ')) out.push('the simulator found no champion') } document.querySelector('[data-do=simclear]').click(); look('the simulator after starting over') }
+      // The quick bracket: tap the first team of every open game until there is a champion. Then the front page must know him.
+      location.hash = 'playoffs'; await wait(); if (document.querySelector('#sim .sides2')) { for (let i = 0; i < 20 && !document.querySelector('.champ'); i++) document.querySelector('.duels li:not(:has([aria-pressed=true])) button')?.click(); look('the finished bracket'); if (!document.querySelector('.champ')) out.push('the bracket found no champion'); location.hash = 'home'; await wait(); if (!/winning the Super Bowl/.test(document.querySelector('.doors').innerText)) out.push('home does not know the bracket'); location.hash = 'playoffs'; await wait(); document.querySelector('[data-do=simclear]').click(); look('the empty bracket') }
+      // Every link inside the site has to open a page of its own, not fall back to home.
+      for (const p of ['home', 'more', 'playoffs', 'playoffs-picture', 'standings', 'fantasy', 'scores-all']) { location.hash = p; await wait(); const to = [...new Set([...document.querySelectorAll('a[href^="#"]')].map(a => a.hash.slice(1)))]; for (const h of to) { location.hash = h; await new Promise(r => setTimeout(r)); if (h && h !== 'home' && document.querySelector('#page').className === 'home') out.push(`${p} links to ${h}, which does not exist`) } }
       for (const t of full ? teams : teams.slice(0, 6)) { location.hash = 'team-' + t.toLowerCase(); await wait(); document.querySelector('[data-do=fav]')?.click(); location.hash = 'home'; await wait(); look('home for ' + t); if (!document.querySelector('.own')) out.push('no team on home for ' + t) }
       return out;
     }, days === 0);
