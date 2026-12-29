@@ -445,6 +445,7 @@ function redraw(what, t) {
 }
 const NFL = makeNFL({ $, esc, photo, team2, face, chip, grade, nth, cap, signed, crumbs, grid, st, PLAYERS, SKIP, waiting, credit, last, GROUP, ONE, season, LOG, store, redraw, closeCall: () => opener() });
 Object.assign(PAGES, { person: NFL.people.person, news: NFL.news, headcoach: NFL.people.coach, home: NFL.home, scores: NFL.scores, standings: NFL.standings, playoffs: NFL.playoffs, index: () => morePage(), stats: NFL.stats, teams: NFL.teams, oneteam: t => NFL.club(t, clubTab), injuries: NFL.injuries.page });
+if (POWERS.length) PAGES.power = makePower({ esc, team2, crumbs, PLAYERS, NFL });
 /* The map of the site: every section with its pages. The menus, the row of links on top of a section, the More page and the footer all read it.
    A page shows up here once it exists in PAGES. */
 const SECTIONS = [
