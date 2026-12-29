@@ -445,6 +445,7 @@ function redraw(what, t) {
 }
 const NFL = makeNFL({ $, esc, photo, team2, face, chip, grade, nth, cap, signed, crumbs, grid, st, PLAYERS, SKIP, waiting, credit, last, GROUP, ONE, season, LOG, store, redraw, closeCall: () => opener() });
 Object.assign(PAGES, { person: NFL.people.person, headcoach: NFL.people.coach, home: NFL.home, scores: NFL.scores, standings: NFL.standings, playoffs: NFL.playoffs, index: () => morePage(), stats: NFL.stats, teams: NFL.teams, oneteam: NFL.club, injuries: NFL.injuries.page });
+if (POWERS.length) PAGES.power = makePower({ esc, team2, crumbs, PLAYERS, NFL });
 // The Fantasy pages share one menu entry and carry their own row of links.
 // On phones the menu has five places. The rest are one tap away on this page.
 const morePage = () => crumbs('More', '') + `<div class="w allw"><ul class="all">${[['standings', 'Standings', 'Every division'], ['stats', 'Player stats', 'Passing, rushing, receiving, defense, kicking'], ['stats-teams', 'Team stats', 'All 32 teams ranked'], ['teams', 'Teams', 'Schedules, rosters and leaders'], ['stats-coaches', 'Coaches', 'Records and tendencies'], ['playoffs-picture', 'Playoff picture', 'Who is in and who is out'], ['about', 'About', 'Where the numbers come from']].map(([h, t, d]) => `<li><a href="#${h}"><b>${t}</b><small>${d}</small></a></li>`).join('')}</ul></div>`;
@@ -467,7 +468,7 @@ function show() {
   // A player opened from a Fantasy page keeps the fantasy view. Everyone else sees the season.
   if (slug && PLAYERS[slug]) { mode = tab1 === 'fantasy' || tab1 !== 'season' && isFantasy() ? 'fantasy' : 'season'; view = 'player'; pid = slug } else if (slug) { view = 'person'; arg = slug } else if (leagues.owns(h)) view = 'leagues'; else if (h.startsWith('rankings')) { view = 'rankings'; arg = h.slice(9).toUpperCase() } else {
     const [a, b] = h.split('-'); arg = '';
-    if (a === 'game') { view = 'report'; arg = b } else if (a === 'scores') { view = 'scores'; arg = b } else if (a === 'playoffs') { view = a; arg = b } else if (a === 'standings' && b) { view = 'playoffs'; arg = b === 'simulator' ? 'season' : 'picture' } else if (a === 'standings' || a === 'stats') { view = a; arg = b } else if (a === 'injuries') { view = a; arg = b || '' } else if (a === 'coach' && TEAMS[b?.toUpperCase()]) { view = 'headcoach'; arg = b.toUpperCase() } else if (a === 'team' && TEAMS[b?.toUpperCase()]) { view = 'oneteam'; arg = b.toUpperCase() }
+    if (a === 'game') { view = 'report'; arg = b } else if (a === 'scores') { view = 'scores'; arg = b } else if (a === 'playoffs') { view = a; arg = b } else if (a === 'power' && PAGES.power) { view = a; arg = b } else if (a === 'standings' && b) { view = 'playoffs'; arg = b === 'simulator' ? 'season' : 'picture' } else if (a === 'standings' || a === 'stats') { view = a; arg = b } else if (a === 'injuries') { view = a; arg = b || '' } else if (a === 'coach' && TEAMS[b?.toUpperCase()]) { view = 'headcoach'; arg = b.toUpperCase() } else if (a === 'team' && TEAMS[b?.toUpperCase()]) { view = 'oneteam'; arg = b.toUpperCase() }
     else view = { matchups: 'matchups', team: 'team', teams: 'teams', fantasy: 'fantasy', about: 'about', more: 'index' }[h] || 'home';
   }
   if (fantasyPlayer() && !logOf(pid).length) {
