@@ -6,9 +6,9 @@
 <title>The Playcaller</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="img/logo-icon.svg">
-<meta name="claude:search" content="A working prototype of an NFL site: the next big game, scores for every week, standings and playoff picture, league leaders, and a page for each of the 32 teams and 176 players. An analyst chat explains the numbers one stat at a time. A Fantasy section holds rankings, start or sit calls, matchups and private leagues. Real stats and final scores from the 2026 season. Dark broadcast look with players cut out on team colors and slanted headings.">
+<meta name="claude:search" content="A working prototype of an NFL site: the next big game, scores for every week, standings and playoff picture, league leaders, and a page for each of the 32 teams, every player on a roster and all 32 head coaches. An analyst chat explains the numbers one stat at a time. A Fantasy section holds rankings, start or sit calls, matchups and private leagues. Real stats and final scores from the 2026 season. A written report, scoring and box score for every finished game. Dark look with players on team colors.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Kanit:ital,wght@1,800&family=Libre+Franklin:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/site.css?v=e8c122ef">
+<link rel="stylesheet" href="css/site.css?v=8c269e0a">
 </head>
 <body>
 <section id="scores" aria-label="Scores">
@@ -25,24 +25,26 @@
     <a href="#teams"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/></svg>Teams</a>
     <a href="#fantasy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3 5M17 6h3c0 3-1 5-3 5M12 14v4M8 20h8"/></svg>Fantasy</a>
   </nav>
-  <form id="search" role="search"><label class="vh" for="find">Find a player or team</label>
+  <form id="search" role="search"><label class="vh" for="find">Find a player, team or coach</label>
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500 21 21"/></svg>
-    <input id="find" type="search" placeholder="Player or team" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="found">
+    <input id="find" type="search" placeholder="Search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="found">
     <div id="found" role="listbox" hidden></div></form>
   <span id="tools"><claude-comment></claude-comment><claude-share></claude-share></span>
 </header>
 <main id="page"></main>
 <footer id="foot"></footer>
-<script src="js/data.js?v=f0bc4e4a"></script>
-<script src="js/league.js?v=dc5fecbe"></script>
+<script src="js/data.js?v=311adf12"></script>
+<script src="js/league.js?v=6bbd74ef"></script>
 <script src="js/photos.js?v=3cff1a6a"></script>
-<script src="js/stats.js?v=3f43c2ae"></script>
-<script src="js/advanced.js?v=6b822021"></script>
-<script src="js/deep.js?v=ca165521"></script>
-<script src="js/pool.js?v=6672a950"></script>
-<script src="js/draft.js?v=0b0b6d45"></script>
-<script src="js/leagues.js?v=ffe8fd60"></script>
+<script src="js/stats.js?v=ea27d67c"></script>
+<script src="js/advanced.js?v=b08c9373"></script>
+<script src="js/deep.js?v=40a784cd"></script>
+<script src="js/pool.js?v=0d31cde8"></script>
+<script src="js/draft.js?v=887b3f29"></script>
+<script src="js/leagues.js?v=42de4aa5"></script>
 <script src="js/sim.js?v=563877b3"></script>
-<script src="js/nfl.js?v=e6d76a0f"></script>
-<script src="js/app.js?v=04faab1b"></script>
+<script src="js/people.js?v=97007873"></script>
+<script src="js/nfl.js?v=8b4f101e"></script>
+<script src="js/app.js?v=1885768c"></script>
+<script defer src="js/roster.js?v=cff10be8"></script>
 </body>

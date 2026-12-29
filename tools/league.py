@@ -10,7 +10,10 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
+import coaches
+import lines as line_up
 import schedule
+import story
 
 folder, year = sys.argv[1], int(sys.argv[2])
 CLUBS = {
@@ -171,6 +174,31 @@ for k, title in BOARDS.items():
     v = s.groupby('player_id')[k].sum().sort_values(ascending=False, kind='stable').head(10)
     leaders.append([title, [[who.name[i], who.pos[i], who.team[i], num(x), tag(who.name[i], who.pos[i]), num(shirt.get(i, 0))] for i, x in v.items()]])
 
+# The sortable tables on the stats page: raw counts, and the page works out the averages. Each holds the players who lead in any of its columns.
+tot = s.assign(gp=1, tackles=s.def_tackles_solo + s.def_tackle_assists, fg50=s['fg_made_50_59'] + s['fg_made_60_']).groupby('player_id')
+TABLES = dict(passing=(40, 'passing_yards completions attempts passing_tds passing_interceptions sacks_suffered passing_first_downs passing_20'),
+              rushing=(50, 'rushing_yards carries rushing_tds rushing_first_downs rushing_20 rushing_fumbles_lost'),
+              receiving=(50, 'receiving_yards receptions targets receiving_tds receiving_first_downs receiving_20 receiving_yards_after_catch'),
+              defense=(40, 'tackles def_sacks def_tackles_for_loss def_qb_hits def_interceptions def_pass_defended def_fumbles_forced'),
+              kicking=(40, 'fg_made fg_att fg50 pat_made pat_att fg_long'))
+tables = {}
+for name, (size, columns) in TABLES.items():
+    columns = columns.split(); v = tot[[c for c in columns if c != 'fg_long'] + ['gp']].sum()
+    if 'fg_long' in columns: v['fg_long'] = tot.fg_long.max().fillna(0)
+    v = v[v[columns].abs().sum(axis=1) > 0].sort_values(columns[0], ascending=False, kind='stable')
+    keep = set(v.index[:size])
+    if name != 'passing': keep |= {i for c in columns if c not in ('rushing_fumbles_lost', 'fg_long', 'pat_att') for i in v[v[c] > 0].nlargest(15, c).index}
+    tables[name] = [[who.name[i], who.pos[i], who.team[i], tag(who.name[i], who.pos[i]), int(r.gp), *[num(r[c]) for c in columns]] for i, r in v.iterrows() if i in keep]
+
+# Each team's own leaders. Only what a player did for that team counts, so someone who changed teams is not credited with all of it.
+own = s.assign(tackles=s.def_tackles_solo + s.def_tackle_assists).groupby(['team', 'player_id'])
+top = {t: [] for t in DIV}
+for columns in ('passing_yards passing_tds passing_interceptions', 'rushing_yards rushing_tds', 'receiving_yards receptions receiving_tds', 'tackles', 'def_sacks', 'def_interceptions'):
+    columns = columns.split(); v = own[columns].sum()
+    for t in DIV:
+        x = v.loc[t].sort_values(columns[0], ascending=False, kind='stable'); i = x.index[0]
+        top[t].append([who.name[i], tag(who.name[i], who.pos[i]), *[num(k) for k in x.iloc[0]]] if x.iloc[0, 0] > 0 else None)
+
 plural = lambda n, x: (('an ' if x[0] in 'aeiou' else 'a ') if n == 1 else f'{num(n)} ') + x + ('' if n == 1 else 'es' if x == 'pass' else 's')
 
 
@@ -197,38 +225,20 @@ for gid, v in box[box.position.isin(['QB', 'RB', 'WR', 'TE'])].groupby('game_id'
     stars[gid] = [[r.player_display_name, r.position, r.team, tag(r.player_display_name, r.position), line(r), num(shirt.get(r.player_id, 0))] for r in m.itertuples()]
 
 # ---------- Season lines for everyone with a player page, each number ranked at the position
-def rating(t):
-    a = t.attempts
-    part = [(t.completions / a - .3) * 5, (t.passing_yards / a - 3) * .25, t.passing_tds / a * 20, 2.375 - t.passing_interceptions / a * 25]
-    return sum(x.clip(0, 2.375) for x in part) / 6 * 100
-
-
 tot = s.groupby('player_id').sum(numeric_only=True)
 tot['games'] = s.groupby('player_id').game_id.nunique()
-tot['pos'], tot['rate'] = who.pos, rating(tot)
+tot['pos'] = who.pos
 team_games = max(n.values())
-# name: (value, lower is better, the least work needed to be ranked on it)
-throws, runs, hands = tot.attempts >= 14 * team_games, tot.carries >= 6.25 * team_games, tot.receptions >= 1.875 * team_games
-LINES = {
-    'QB': [(tot.passing_yards, 0, None), (tot.passing_tds, 0, None), (tot.passing_interceptions, 1, throws), (100 * tot.completions / tot.attempts, 0, throws), (tot.passing_yards / tot.attempts, 0, throws), (tot.rate, 0, throws), (tot.rushing_yards, 0, None), (tot.rushing_tds, 0, None)],
-    'RB': [(tot.rushing_yards, 0, None), (tot.rushing_tds, 0, None), (tot.carries, 0, None), (tot.rushing_yards / tot.carries, 0, runs), (tot.rushing_first_downs, 0, None), (tot.receptions, 0, None), (tot.receiving_yards, 0, None), (tot.fumbles_lost_total, 1, runs)],
-    'WR': [(tot.receiving_yards, 0, None), (tot.receptions, 0, None), (tot.receiving_tds, 0, None), (tot.targets, 0, None), (100 * tot.receptions / tot.targets, 0, hands), (tot.receiving_yards / tot.receptions, 0, hands), (tot.receiving_yards_after_catch, 0, None), (tot.receiving_first_downs, 0, None)]}
-LINES['TE'] = LINES['WR']
 lines = {}
 latest = {t: int(ended[(ended.home_team == t) | (ended.away_team == t)].week.max()) for t in DIV}
 recent = min(WEEK, schedule.REGULAR) - 1  # the game log in stats.js stops before this week's games
-for pos in LINES:
-    cols = []
-    for v, low, enough in LINES[pos]:
-        v = v[tot.pos == pos].round(4)
-        v2 = v[enough[v.index]] if enough is not None else v
-        cols.append((v, v2.rank(ascending=bool(low), method='min'), len(v2) if enough is not None else 0))
+for pos, cols in line_up.ranked(line_up.skill(tot, team_games), tot.pos).items():
     for i in tot.index[tot.pos == pos]:
         k = tag(who.name[i], pos)
         if not k: continue
         x = box[(box.player_id == i) & (box.week >= recent)]
         assert k not in lines, k
-        lines[k] = [int(tot.games[i]), [[0 if pd.isna(v.get(i)) else round(float(v[i]), 2), int(rk.get(i, 0)), size] for v, rk, size in cols], []]
+        lines[k] = [int(tot.games[i]), [line_up.cell(i, *c) for c in cols], []]
         for q in x.itertuples():  # his newest games, playoffs included, in the columns of the game log
             opp = ('at ' if q.game_id.endswith('_' + q.opponent_team) else 'vs ') + q.opponent_team
             got = [q.completions, q.attempts, q.passing_yards, q.passing_tds, q.passing_interceptions, q.rushing_yards, q.rushing_tds] if pos == 'QB' else [None, q.carries, q.rushing_yards, q.targets, q.receptions, q.receiving_yards, q.rushing_tds + q.receiving_tds]
@@ -257,7 +267,8 @@ for r in q.head(6).itertuples():
 utc = lambda x: datetime.fromisoformat(f'{x.gameday}T{x.gametime}').replace(tzinfo=ZoneInfo('America/New_York')).astimezone(ZoneInfo('UTC')).strftime('%Y-%m-%dT%H:%MZ')
 games = [[int(x.week), x.gameday, datetime.fromisoformat(f'{x.gameday}T{x.gametime}').strftime('%-I:%M %p'), utc(x), x.away_team, x.home_team]
          + ([int(x.away_score), int(x.home_score), int(x.overtime), round(float(x.spread_line), 1)] if pd.notna(x.home_score) else []) for x in g.itertuples()]
-out = dict(week=WEEK, show=int(SHOW), season=year, through=datetime.fromisoformat(ended.gameday.max()).strftime('%a, %b %-d'), divs=divs, seeds=seeds, power=POWER, stars=stars, plays=plays, leaders=leaders, teams=teams, lines=lines)
+heads, told = story.write(every, box, ended, g, {t: n for c in CLUBS.values() for t, n in c.items()}, folder, year)
+out = dict(week=WEEK, show=int(SHOW), season=year, through=datetime.fromisoformat(ended.gameday.max()).strftime('%a, %b %-d'), divs=divs, seeds=seeds, power=POWER, stars=stars, heads=heads, told=told, plays=plays, leaders=leaders, tables=tables, best=top, teams=teams, coaches=coaches.staff(folder, g, done, b), duels=coaches.duels(folder, g), lines=lines)
 js = f'/* Made by tools/league.py. The {year} season through {out["through"]}. Data: nflverse (CC BY 4.0). Standings and seeds are our own count, with the NFL tiebreakers. */\nconst LEAGUE = {{\n'
 js += ''.join(f'  {json.dumps(k)}: {json.dumps(v)},\n' for k, v in out.items() if k != 'lines') + '  "lines": {\n' + ',\n'.join(f'    {json.dumps(k)}: {json.dumps(v)}' for k, v in lines.items()) + '\n  },\n' + '  "games": [\n' + ',\n'.join('    ' + json.dumps(x) for x in games) + '\n  ]\n};\n'
 open('js/league.js', 'w').write(js)

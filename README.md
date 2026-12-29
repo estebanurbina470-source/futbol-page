@@ -17,6 +17,9 @@ Open `index.html` in a browser. There is nothing to install or build. Typed open
 - `supabase/migrations/`: the database, with the rules for who can see and change what.
 - `js/photos.js` and `img/players/`: player photos and their credits.
 - `js/stats.js`: players, stats and scores, made by `tools/export.py`.
+- `js/roster.js` and `js/teams/`: everyone on the 32 rosters, made by `tools/roster.py`. The first holds only names and loads after the page. A team's numbers and game logs load when one of its pages is opened. `js/people.js` draws the players and the coaches.
+- `tools/coaches.py`: the head coaches, for `js/league.js` and the draft. The schedule file has not named interim coaches since 2024, so a change during a season needs a line in `INTERIM` there.
+- `js/pool.js` and `supabase/players.sql`: who can be drafted, coaches included, made by `tools/pool.py`. Coaches are in every practice draft. For real leagues run `supabase/migrations/0004_coaches.sql` and then `supabase/players.sql` in the SQL editor, and set `COACHES_LIVE` in `js/leagues.js` to true.
 - `js/advanced.js`: advanced stats, made by `tools/advanced.py` from nflverse play-by-play and FTN Data charting. Shared under CC BY-SA 4.0. `js/deep.js` explains and draws them.
 - `tools/stats.py`: works out the six stats and the score. `tools/check.py` tests the score on a season.
 - `js/app.js`: the score, charts, analyst chat and pages.
@@ -25,7 +28,7 @@ Open `index.html` in a browser. There is nothing to install or build. Typed open
 
 ## Update the stats
 
-`.github/workflows/update.yml` does this every morning. It runs `tools/update.sh`, which downloads the files, builds the three data files, compares them with the ones on the site and opens every page. If anything fails, nothing is committed and the site keeps the data it has. GitHub runs the schedule only from the default branch, so the file has to be on `main` too.
+`.github/workflows/update.yml` does this every morning. It runs `tools/update.sh`, which downloads the files, builds the data files, compares them with the ones on the site and opens every page. If anything fails, nothing is committed and the site keeps the data it has. GitHub runs the schedule only from the default branch, so the file has to be on `main` too.
 
 To run it by hand: `sh tools/update.sh 2026`. It needs Python with pandas, and Node with Playwright.
 
@@ -42,6 +45,10 @@ To run it by hand: `sh tools/update.sh 2026`. It needs Python with pandas, and N
 Stats and scores come from [nflverse](https://github.com/nflverse/nflverse-data) (CC BY 4.0), with snap counts from Pro Football Reference via nflverse. The numbers were combined and summarised from the originals.
 
 Player photos come from Wikimedia Commons under Creative Commons licenses or the public domain, cropped to one shape. Each photo's author, license and source page is in `js/photos.js` and on the site's About page. They keep their own licenses.
+
+## Official logos and headshots (off)
+
+The site can show licensed team logos and player headshots everywhere, but none are in this repository. To switch them on once the licenses are in place, add the `official/` folder and put `<script src="official/official.js"></script>` before `js/data.js` in `index.html`. Without it, `window.OFFICIAL` is empty and the site shows letter tags and the free photos.
 
 ## Before real use
 

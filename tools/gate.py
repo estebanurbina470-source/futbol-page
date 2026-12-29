@@ -2,6 +2,7 @@
 
 Prints what is wrong and exits with 1 when anything looks incomplete or damaged. The old data then stays.
 """
+import hashlib
 import json
 import math
 import os
@@ -18,6 +19,11 @@ def read(folder):
         for n in names:
             out[n] = json.loads(re.search(rf'^const {n} = (\{{.*?\}});$', src, re.S | re.M)[1])
         out[f] = os.path.getsize(f'{folder}/{f}')
+    call = lambda f: re.search(r'^on(?:Roster|Team)\((?:"\w+", )?(\{.*\})\);$', open(f).read(), re.S | re.M)[1]
+    out['ROSTER'] = json.loads(call(f'{folder}/roster.js'))
+    files = {f[:-3].upper(): f'{folder}/teams/{f}' for f in sorted(os.listdir(f'{folder}/teams'))}
+    out['SQUADS'] = {t: json.loads(call(f)) for t, f in files.items()}
+    out['mark'] = hashlib.sha1(''.join(open(f).read() for f in files.values()).encode()).hexdigest()[:8]
     return out
 
 
@@ -51,6 +57,9 @@ def problems(new, old):
     need(all(sum(g[0] == w for g in L['games']) <= n for w, n in ((19, 6), (20, 4), (21, 2), (22, 1))), 'too many games in a playoff round')
     need(len(L['power']) == 32 and all(abs(v) < 25 for v in L['power'].values()), 'a team strength is missing or makes no sense')
     need(len(L['leaders']) == 10 and all(len(r) == 10 for _, r in L['leaders']), 'a leader list is short')
+    need({k: len(r) >= 32 for k, r in L['tables'].items()} == dict.fromkeys(('passing', 'rushing', 'receiving', 'defense', 'kicking'), True), 'a stats table is short')
+    need(len(L['best']) == 32 and all(len(r) == 6 for r in L['best'].values()), 'a team has no leaders')
+    need(L['tables']['passing'][0][5] == L['leaders'][0][1][0][3] and L['tables']['rushing'][0][5] == L['leaders'][2][1][0][3], 'the stats tables and the leader lists disagree')
     drops = [t for (t, r), (_, q) in zip(L['leaders'], O['leaders']) if r[0][3] < q[0][3] * .97]
     need(not drops, f'the leader went down in {drops}')
     P, Q = new['PLAYERS'], old['PLAYERS']
@@ -66,11 +75,24 @@ def problems(new, old):
     for k in ('pa', 'blitz', 'box', 'drop', 'epa'):  # how many plays each advanced number rests on, among players in both
         n, o = (sum(x['ADV'][p][k][2] for p in both if k in new['ADV'][p] and k in old['ADV'][p]) for x in (new, old))
         need(n >= .97 * o, f'advanced stat {k} rests on {n} plays, down from {o}')
+    # The full rosters and the coaches
+    R, S, clubs = new['ROSTER'], new['SQUADS'], set(L['teams'])
+    need(R['mark'] == new['mark'], 'the roster list and the team files are not from the same run')
+    need(clubs == set(S) == {k for k in R if k.isupper()}, 'a roster is missing')
+    size = {t: sum(p[3] == 0 for p in R.get(t, [])) for t in clubs}
+    need(all(44 <= n <= 95 for n in size.values()), f'a roster has an odd size: {sorted(size.items(), key=lambda x: x[1])[:2]} to {max(size.values())}')
+    need(all(len(R.get(t, [])) == len(S.get(t, {})) for t in clubs), 'some players have no numbers file')
+    count = lambda x: sum('stats' in p for t in x['SQUADS'].values() for p in t.values())
+    need(count(new) >= .85 * count(old), f'only {count(new)} players have stats, there were {count(old)}')
+    addresses = [k for t in S.values() for k in t]
+    need(len(addresses) == len(set(addresses)), 'two players share an address')
+    need(set(L['coaches']) == clubs and all(c['name'] and len(c['name'].split()) > 1 for c in L['coaches'].values()), 'a coach is missing')
+    need(all(sum(c['rec']) <= sum(L['teams'][t]['rec']) for t, c in L['coaches'].items()), 'a coach has more games than his team')
     return bad
 
 
 if __name__ == '__main__':
     new, old = read('js'), read(sys.argv[1])
     bad = problems(new, old)
-    print('\n'.join(['Not good enough to go on the site:'] + bad) if bad else f'Good: week {new["INFO"]["week"]}, scores through {new["INFO"]["scores"]}, {len(new["PLAYERS"])} players')
+    print('\n'.join(['Not good enough to go on the site:'] + bad) if bad else f'Good: week {new["INFO"]["week"]}, scores through {new["INFO"]["scores"]}, {len(new["PLAYERS"])} full player pages, {sum(map(len, new["SQUADS"].values()))} on rosters')
     sys.exit(bool(bad))
