@@ -86,7 +86,7 @@ const bust = (p, big) => `<span class="photo bust ${big ? 'big' : ''}" style="${
 // Fit to show very large: a sharp photo with the face open.
 const face = p => mug(p) || PHOTOS[p.id] && !PHOTOS[p.id].soft && !PHOTOS[p.id].helmet;
 const SPOT = Object.fromEntries(Object.keys(PHOTOS).map((id, i) => [id, i]));
-const photo = (p, big) => { if (p.pos === 'HC') return `<span class="photo badge2 ${big ? 'big' : ''}" style="${team2(p)}" aria-hidden="true">${OFFICIAL ? crestOf(p.team) : `<svg viewBox="0 0 120 140"><text x="60" y="88">${p.team}</text></svg>`}</span>`; // a coach has no shirt number, so his club stands in
+const photo = (p, big) => { if (p.pos === 'HC') return `<span class="photo badge2 ${big ? 'big' : ''}" style="${team2(p)}" aria-hidden="true">${OFFICIAL ? crestOf(p.team, 1) : `<svg viewBox="0 0 120 140"><text x="60" y="88">${p.team}</text></svg>`}</span>`; // a coach has no shirt number, so his club stands in
   const own = mug(p);
   if (own) return `<span class="photo mug ${big ? 'big' : ''}" style="${team2(p)}" ${big ? `role="img" aria-label="${p.name}"` : 'aria-hidden="true"'}>${OFFICIAL.shot(own, big)}</span>`;
   const n = SPOT[p.id]; if (n == null) return bust(p, big);
@@ -295,7 +295,7 @@ PAGES.player = () => {
   const p = player(), s = slotOf(p.id), r = rivalFor(p), c = playing(p);
   const rival = PLAYERS[st.versus[pid]] || r || READY.filter(q => q.pos === p.pos && q !== p).sort((a, b) => Math.abs(a.proj - p.proj) - Math.abs(b.proj - p.proj))[0];
   const facts = [[p.ppg.toFixed(1), 'Points per game'], [avg(p.form).toFixed(1), `Last ${p.form.length} games`], !p.out && [p.pos + p.rank, `${WEEK} rank`], p.actual != null && [p.actual.toFixed(1), `${WEEK} points`]].filter(Boolean);
-  return `<div class="hero" style="${team2(p)}"><div class="w"><em aria-hidden="true">${OFFICIAL ? crestOf(p.team) : p.score}</em><div class="pic">${photo(p, 1)}</div>
+  return `<div class="hero" style="${team2(p)}"><div class="w"><em aria-hidden="true">${OFFICIAL ? crestOf(p.team, 1) : p.score}</em><div class="pic">${photo(p, 1)}</div>
     <div class="name"><p>${ONE[p.pos]}, ${TEAMS[p.team][0]}${mine(p.id) ? s ? ' <b>In your lineup</b>' : ' <b>On your bench</b>' : ''}</p><h1>${p.name}</h1><p>${cap(fixture(p))}, ${status(p)}</p></div>
     <div class="call"><h2>${c} <a href="#about">${BRAND.score}</a></h2>${route(p)}
       <div class="exp"><p><b>${p.proj.toFixed(1)}</b> projected points${p.out ? ' if he played' : ''}</p>${range(p)}</div></div></div>
@@ -459,7 +459,7 @@ const fantasyPlayer = () => view === 'player' && mode === 'fantasy', isFantasy =
 const fanbar = () => isFantasy() ? `<div class="sub" role="group" aria-label="Fantasy pages"><div class="w"><b>Fantasy</b>${FANTASY.map(([k, t]) => `<a href="#${k}" ${k === view ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div></div>${NFL.over ? `<p class="w done">The fantasy season is over. These are the final numbers from ${WEEK}.</p>` : ''}` : '';
 function draw() {
   const typed = $('#q')?.value;
-  $('#page').innerHTML = fanbar() + trail() + PAGES[view](arg); $('#page').className = view;
+  $('#page').innerHTML = fanbar() + trail() + PAGES[view](arg); $('#page').className = view; document.querySelectorAll('.reel').forEach(paging);
   if (fantasyPlayer()) { sync(); if (typed) $('#q').value = typed; $('#log').scrollTop = 1e6 }
 }
 function show() {
@@ -505,8 +505,11 @@ const ACT = { ...leagues.act,
   step: b => { const i = +b.dataset.i, e = [...document.querySelectorAll(`[data-card="${i}"]`)].at(-1); if (e) { const l = logOf(pid), k = l.findLastIndex(m => m.t === 'stat' && m.i === i); l.push(...l.splice(k, 1)); $('#log').append(e); reveal(e); sync() } else if (i === seen(pid)) next(); else { add({ t: 'stat', i }); sync() } },
   // The favorite team is kept on this device only.
   ...(NFL.sim?.act),
+  news: b => { NFL.newsTab(b.dataset.b); draw(); $('[data-do=news][aria-pressed=true]').focus({ preventScroll: true }) },
+  slide: b => { const r = b.closest('section').querySelector('.reel'); r.scrollBy({ left: b.dataset.b * r.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) },
+  look: () => { const d = document.documentElement.dataset; d.look = d.look === 'dark' ? 'light' : 'dark'; store.set('look', d.look); brand(); strip(); foot(); draw(); $('#look').focus({ preventScroll: true }) },
   fav: b => { NFL.pick(b.dataset.b); if (b.dataset.b && view === 'home') scrollTo({ top: 0 }); draw(); $('[data-do=fav]')?.focus({ preventScroll: true }) },
-  change: () => { NFL.change(); draw(); $('.pick button')?.focus({ preventScroll: true }) },
+  change: () => { NFL.change(); draw(); $('.pick32 button')?.focus({ preventScroll: true }) },
   sort: b => { const { t, k } = b.dataset, s = st.sort[t], x = $('.scroll').scrollLeft; st.sort[t] = [k, s[0] === k ? -s[1] : ['name', 'opp', 'team', 'faces'].includes(k) ? 1 : -1]; draw(); $('.scroll').scrollLeft = x; $(`[data-t="${t}"][data-k="${k}"]`).focus({ preventScroll: true }) },
   view: b => { st.table = b.dataset.b; draw(); $(`[data-do=view][aria-pressed=true]`).focus({ preventScroll: true }) },
   full: () => { st.full = 1; draw(); document.querySelectorAll('.tier li a')[27]?.focus({ preventScroll: true }) },
@@ -530,11 +533,20 @@ const slide = d => () => $('#strip').scrollBy({ left: d, behavior: calm ? 'auto'
 $('#prev').addEventListener('click', slide(-480)); $('#more').addEventListener('click', slide(480));
 addEventListener('hashchange', show);
 
-function boot(d) {
-  $('#brand').innerHTML = `<img src="img/logo.svg" alt="${BRAND.name}">`;
-  $('#when').innerHTML = `<b>${NFL.wkName(NFL.week).replace(' round', '').replace('Conference championships', 'Conference')}</b><span>Scores to ${NFL.through.split(', ')[1].replace(' ', '\u00a0')}</span>`;
-  $('#foot').innerHTML = `<div class="w"><div><img class="mark" src="img/logo.svg" alt="${BRAND.name}"><p>Not affiliated with the NFL or its clubs.</p></div>
+// Rows of cards: which page of the row is showing, and which arrows still lead somewhere.
+const paging = r => { const n = Math.max(1, Math.ceil(r.scrollWidth / (r.clientWidth + 24) - .05)), end = r.scrollLeft + r.clientWidth >= r.scrollWidth - 4, i = end ? n : Math.min(n, 1 + Math.round(r.scrollLeft / r.clientWidth)), [a, b] = r.parentNode.querySelectorAll('.pager button');
+  r.parentNode.querySelector('.pager span').textContent = `${i} of ${n}`; a.disabled = r.scrollLeft < 4; b.disabled = end };
+document.addEventListener('scroll', e => { if (e.target.matches?.('.reel')) paging(e.target) }, true);
+addEventListener('resize', () => document.querySelectorAll('.reel').forEach(paging));
+const brand = () => { const dark = document.documentElement.dataset.look === 'dark'; $('#brand').innerHTML = `<img src="img/logo${dark ? '' : '-on-light'}.svg" alt="${BRAND.name}">`; $('#look').setAttribute('aria-label', dark ? 'Switch to light' : 'Switch to dark') };
+const foot = () => {
+  $('#foot').innerHTML = `<div class="w marks32">${NFL.clubs()}</div><div class="w"><div><img class="mark" src="img/logo.svg" alt="${BRAND.name}"><p>Not affiliated with the NFL or its clubs.</p></div>
     <div><h2>NFL</h2><a href="#scores-all">Scores</a><a href="#standings">Standings</a><a href="#stats">Stats</a><a href="#teams">Teams</a></div><div><h2>Playoffs</h2><a href="#playoffs">Simulator</a><a href="#playoffs-picture">Playoff picture</a></div><div><h2>Fantasy</h2>${FANTASY.map(([k, t]) => `<a href="#${k}">${t}</a>`).join('')}</div><div><h2>About</h2><a href="#about">How the score works</a><a href="https://github.com/nflverse/nflverse-data">nflverse data</a></div><p>${NFL.over ? `Scores run through ${NFL.through}. Standings and leaders cover the regular season.` : `Scores, standings and league leaders run through ${NFL.through}.`} Fantasy and the advanced stats use Weeks 1 to ${INFO.week - 1} of ${INFO.season}. ${SOURCE.replace(/^.*?\. /, '')}</p></div>`;
+};
+function boot(d) {
+  brand();
+  $('#when').innerHTML = `<b>${NFL.wkName(NFL.week).replace(' round', '').replace('Conference championships', 'Conference')}</b><span>Scores to ${NFL.through.split(', ')[1].replace(' ', '\u00a0')}</span>`;
+  foot();
   if (d?.st) Object.assign(st, d.st);
   const saved = store.get('lineup-2026');
   if (saved && SLOTS.every(s => mine(saved[s.id]) && PLAYERS[saved[s.id]].pos === s.pos) && new Set(Object.values(saved)).size === SLOTS.length) st.lineup = saved;

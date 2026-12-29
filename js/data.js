@@ -100,4 +100,5 @@ const RIVAL = 'Night Shift', RIVALS = ['josh-allen', 'derrick-henry', 'blake-cor
 
 // Licensed team logos and headshots, off on the public site: official/official.js, not in this repository, sets window.OFFICIAL.
 const OFFICIAL = window.OFFICIAL, mug = p => OFFICIAL?.face(p);
-const crestOf = t => OFFICIAL ? `<img class="mk" src="${OFFICIAL.logo(t)}" alt="${t}">` : t;
+// The second argument says the mark sits on a dark or team-colored ground, whatever the look.
+const crestOf = (t, dark) => OFFICIAL ? `<img class="mk" src="${OFFICIAL.logo(t, dark || document.documentElement.dataset.look === 'dark')}" alt="${t}">` : t;
