@@ -55,6 +55,9 @@ def problems(new, old):
         first = {(s.index(g[5]) + 1, s.index(g[4]) + 1) for g in L['games'] if g[0] == 19 and g[5] in s and g[4] in s}
         need(first <= {(2, 7), (3, 6), (4, 5)}, f'the {c} playoff games do not fit the seeds: {sorted(first)}')
     need(all(sum(g[0] == w for g in L['games']) <= n for w, n in ((19, 6), (20, 4), (21, 2), (22, 1))), 'too many games in a playoff round')
+    old_, new_ = O.get('marks', {}), L.get('marks', {})  # a team that has clinched or is out stays that way
+    need(all(new_.get(t) == m or m == 'x' and new_.get(t) == 'z' for t, m in old_.items()), 'a clinched or eliminated team lost its mark')
+    need(sum(m != 'e' and L['teams'][t]['div'][0] == 'A' for t, m in new_.items()) <= 7 and sum(m != 'e' and L['teams'][t]['div'][0] == 'N' for t, m in new_.items()) <= 7, 'too many teams have clinched')
     need(len(L['power']) == 32 and all(abs(v) < 25 for v in L['power'].values()), 'a team strength is missing or makes no sense')
     need(len(L['leaders']) == 10 and all(len(r) == 10 for _, r in L['leaders']), 'a leader list is short')
     need({k: len(r) >= 32 for k, r in L['tables'].items()} == dict.fromkeys(('passing', 'rushing', 'receiving', 'defense', 'kicking'), True), 'a stats table is short')

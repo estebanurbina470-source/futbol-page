@@ -11,6 +11,7 @@ trap back EXIT
 [ -n "$DATA" ] || { DATA="$work/data"; sh tools/fetch.sh "$DATA" "$year"; }
 python3 tools/export.py "$DATA" "$year"
 python3 -W ignore tools/league.py "$DATA" "$year"
+node tools/clinch.js
 python3 tools/advanced.py "$DATA" "$year"
 python3 -W ignore tools/roster.py "$DATA" "$year"
 python3 tools/gate.py "$work/old"

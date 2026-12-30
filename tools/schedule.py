@@ -16,6 +16,7 @@ def fixtures(folder, year, playoffs=False):
     teams = pd.read_csv(f'{folder}/stats_player_week_{year}.csv.gz', usecols=['game_id', 'team'], low_memory=False).groupby('game_id').team.nunique()
     whole = (g.game_id.map(p.total_home_score) == g.home_score) & (g.game_id.map(p.total_away_score) == g.away_score) & (g.game_id.map(teams) == 2)
     g['late'] = g.home_score.notna() & ~whole
+    g['home_raw'], g['away_raw'] = g.home_score, g.away_score  # the score as given, for the standings, which need nothing else
     g.loc[g.late, ['home_score', 'away_score']] = None
     return g
 

@@ -32,7 +32,7 @@ const url = 'file://' + path.resolve(process.argv[2] || '.', 'index.html');
       // The report on every finished game. On the other days a few, and the games still to come.
       for (const g of LEAGUE.games.filter((g, i) => full ? 1 : i % 40 === 0 || g.length < 7)) {
         const id = `${LEAGUE.season}_${String(g[0]).padStart(2, '0')}_${g[4]}_${g[5]}`; location.hash = 'game-' + id; await loaded(/Loading the report/); look('the game ' + id);
-        if (g.length > 6 && !document.querySelector('.drives')) out.push(`${id} has no report`) }
+        if (g.length > 6 && !g[10] && !document.querySelector('.drives')) out.push(`${id} has no report`) }
       // The simulator counts seeds by itself, so it has to agree with the standings. Then play the season out twice.
       const odds = makeOdds(LEAGUE), own = odds.seeds(...odds.scores(() => null)).map(l => l.map(i => odds.ID[i]).join());
       if (own[0] !== LEAGUE.seeds.AFC.join() || own[1] !== LEAGUE.seeds.NFC.join()) out.push('the simulator and the standings disagree on the seeds');
