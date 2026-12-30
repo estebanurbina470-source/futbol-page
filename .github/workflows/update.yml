@@ -3,6 +3,14 @@ name: Morning update
 on:
   schedule:  # 5:23, 8:23 and 11:23 in the morning in New York in winter. The later runs pick up files that came out late.
     - cron: '23 10,13,16 * * *'
+    # Prepared, not switched on (the schedule counts only on the main branch). Evening injury reports, then finals every half hour while games end.
+    # - cron: '23 22 * * 3-6'            # Wednesday to Saturday, 5:23 in the afternoon in New York
+    # - cron: '23 1 * * 0,4-6'           # the same days, 8:23 in the evening
+    # - cron: '11,41 18-23 * 1,2,9-12 0' # Sunday afternoon
+    # - cron: '11,41 0-5 * 1,2,9-12 1'   # Sunday night
+    # - cron: '11,41 3-5 * 1,9-12 2,5'   # Monday and Thursday night
+    # - cron: '11,41 21-23 * 1,12 6'     # Saturday games late in the season
+    # - cron: '11,41 0-5 * 1,12 0'
   workflow_dispatch:
   push:
     branches: [claude/project-thread-3fpy79]

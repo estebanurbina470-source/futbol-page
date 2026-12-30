@@ -59,7 +59,7 @@ const versus = p => `${gameOf(p).away === p.team ? 'at' : 'vs'} ${foe(p)}`, fixt
 // The site has final scores only. A game that has kicked off but has no score here yet is waiting.
 const waiting = g => !g.final && Date.now() >= Date.parse(g.kick), locked = p => gameOf(p).final || waiting(gameOf(p));
 const WEEK = `Week ${INFO.week}`, UPTO = `Week ${INFO.week - 1}`;
-const clockOf = g => g.final ? `${g.final}, ${g.day}` : waiting(g) ? 'Score not in yet' : `${g.day} ${g.time}`;
+const clockOf = g => g.final ? `${g.final}, ${g.day}` : waiting(g) ? LEAGUE.games.some(x => x[10] && x[4] === g.away && x[5] === g.home && x[0] === INFO.week) ? 'Final, stats to come' : 'Score not in yet' : `${g.day} ${g.time}`;
 const rankText = s => `${nth(s.rank)} of ${s.n}`;
 const madeOf = p => p.actual ?? 0;
 
@@ -100,7 +100,8 @@ const tag = p => `<span class="club" style="${team2(p)}" aria-hidden="true">${cr
 const who = (p, sub = `${p.pos}, ${p.team}`) => `<span class="who">${tag(p)}<span>${link(p)}<small>${sub}</small></span></span>`;
 const chip = (g, text, title = '') => `<span class="g g${g}" ${title ? `title="${esc(title)}"` : ''}>${text}</span>`;
 const scoreChip = p => chip(scoreG(p.score), p.score, `${BRAND.score} ${p.score}: ${callOf(p.score)}`);
-const status = p => p.out || clockOf(gameOf(p)) + (p.injury ? `, ${p.injury.toLowerCase()}` : '');
+const warn = p => p.injury ? p.injury[0].toLowerCase() + p.injury.slice(1) : '';
+const status = p => p.out || clockOf(gameOf(p)) + (p.injury ? `, ${warn(p)}` : '');
 const DEEP = makeDeep({ esc, nth, grade, chip, GROUP, UPTO });
 const KEY = `<p class="key">${[1, 2, 3, 4, 5].map(g => chip(g, WORD[g])).join('')}</p>`;
 const SOURCE = `Stats from Weeks 1 to ${INFO.week - 1} of ${INFO.season}. Data: nflverse (CC BY 4.0), with snap counts from Pro Football Reference and charting from FTN Data via nflverse.`;
@@ -325,8 +326,10 @@ function tiers(v, k) {
   for (let t = 1; t < Math.min(k, n); t++) best = best.map((b, j) => { let m = b; for (let i = t; i <= j; i++) { const c = best[i - 1][0] + cost(i, j + 1); if (c < m[0] - 1e-9) m = [c, [...best[i - 1][1], i]] } return m });
   return best[n - 1][1];
 }
-const when = p => status(p).replace(' ET', '');
-const rung = (p, i, act = '') => `<li class="${mine(p.id) && i != null ? 'mine' : ''}"><b class="n">${i == null ? p.pos : i + 1}</b>${tag(p)}<div class="id">${link(p)}<small>${p.pos}, ${p.team} ${versus(p)}${mine(p.id) && i != null ? ', your team' : ''}</small><small>${when(p)}</small></div>
+const when = p => (p.out || clockOf(gameOf(p))).replace(' ET', '');
+// A player's health in the rankings, in the warning color.
+const hurtTag = p => p.injury ? `<small class="hurt1">${esc(p.injury)}</small>` : '';
+const rung = (p, i, act = '') => `<li class="${mine(p.id) && i != null ? 'mine' : ''}"><b class="n">${i == null ? p.pos : i + 1}</b>${tag(p)}<div class="id">${link(p)}<small>${p.pos}, ${p.team} ${versus(p)}${mine(p.id) && i != null ? ', your team' : ''}</small><small>${when(p)}</small>${hurtTag(p)}</div>
   <div class="bits" role="img" aria-label="${p.stats.map(s => `${s.d.name} ${s.text}, ${WORD[s.g].toLowerCase()}`).join('; ')}">${p.stats.map(s => `<span class="b${s.g}"><i></i>${s.text.replace(' pts', '')}<small>${SHORT[s.d.id] || s.d.name}</small></span>`).join('')}</div><p class="pts"><b>${p.proj.toFixed(1)}</b><small>projected</small></p>${scoreChip(p)}${act}</li>`;
 function ladder(rows) {
   const l = [...rows].sort((a, b) => b.proj - a.proj), at = tiers(l.map(p => p.proj), clamp(Math.round(l.length / 7), 3, 9)), cut = st.full ? l.length : Math.min(l.length, 30);
@@ -334,12 +337,12 @@ function ladder(rows) {
 }
 PAGES.rankings = pos => {
   const flex = !GROUP[pos], rows = READY.filter(p => flex ? p.pos !== 'QB' : p.pos === pos);
-  const cols = [['name', 'Player', p => p.name, p => who(p, `${p.pos}, ${p.team}${mine(p.id) ? ', your team' : ''}`), 'l stick'], ['opp', 'Opponent', p => foe(p), p => `${versus(p)}<small>${status(p).replace(' ET', '<span class="et"> ET</span>').replace(', ' + p.injury?.toLowerCase(), `<br>${p.injury}`)}</small>`, 'l'],
+  const cols = [['name', 'Player', p => p.name, p => who(p, `${p.pos}, ${p.team}${mine(p.id) ? ', your team' : ''}`), 'l stick'], ['opp', 'Opponent', p => foe(p), p => `${versus(p)}<small>${status(p).replace(' ET', '<span class="et"> ET</span>').replace(', ' + warn(p), '')}</small>${hurtTag(p)}`, 'l'],
     ['proj', 'Proj<span class="et">ected</span>', p => p.proj, p => `<b class="fig">${p.proj.toFixed(1)}</b>`], ['score', 'Score', p => p.score, scoreChip],
     ...[0, 1, 2, 3, 4, 5].map(i => { const d = STATS[flex ? 'WR' : pos][i]; return ['s' + i, flex ? SHORT[d.id] : d.name, p => flex ? p.stats[i].pct : p.stats[i].v, p => chip(p.stats[i].g, p.stats[i].text, `${p.stats[i].d.name}: ${rankText(p.stats[i])}`)] })];
   return `<div class="rhead"><div class="w"><h1>${WEEK} rankings</h1><div class="tabs" role="group" aria-label="Position">${['flex', 'QB', 'RB', 'WR', 'TE'].map(k => `<a href="#rankings-${k.toLowerCase()}" ${k === (flex ? 'flex' : pos) ? 'aria-current="true"' : ''}><span>${k === 'flex' ? 'Flex' : k}</span></a>`).join('')}</div></div></div>
     <div class="w"><div class="views" role="group" aria-label="View">${[['', 'Tiers'], ['1', 'Six stats'], ['adv', 'Advanced']].map(([k, t]) => `<button data-do="view" data-b="${k}" aria-pressed="${(st.table || '') === k}">${t}</button>`).join('')}<p>${rows.length} players<span class="et">, PPR scoring</span></p></div>
-    ${st.table === 'adv' ? `<p class="how">${UPTO.replace('Week ', 'Weeks 1 to ')}. Colors show rank at the position. Grey numbers aren’t ranked.</p>${grid('adv', rows, [cols[0], ['proj', 'Proj<span class="et">ected</span>', p => p.proj, p => `<b class="fig">${p.proj.toFixed(1)}</b>`], ...DEEP.columns(flex ? 'flex' : pos)], p => mine(p.id) ? 'class="mine"' : '')}${KEY}` : st.table ? grid('rankings', rows, cols, p => mine(p.id) ? 'class="mine"' : '') + KEY : ladder(rows)}<p class="note">Stats through ${UPTO}. Players ruled out are not listed. ${flex && st.table === '1' ? 'Eff. is yards per pass play for receivers and tight ends, success rate for backs. ' : ''}<a href="#about">How the score and projections work</a></p></div>`;
+    ${st.table === 'adv' ? `<p class="how">${UPTO.replace('Week ', 'Weeks 1 to ')}. Colors show rank at the position. Grey numbers aren’t ranked.</p>${grid('adv', rows, [cols[0], ['proj', 'Proj<span class="et">ected</span>', p => p.proj, p => `<b class="fig">${p.proj.toFixed(1)}</b>`], ...DEEP.columns(flex ? 'flex' : pos)], p => mine(p.id) ? 'class="mine"' : '')}${KEY}` : st.table ? grid('rankings', rows, cols, p => mine(p.id) ? 'class="mine"' : '') + KEY : ladder(rows)}<p class="note">Stats through ${UPTO}. Players ruled out are not listed. Injury notes come from team reports and the news, and change until kickoff. ${flex && st.table === '1' ? 'Eff. is yards per pass play for receivers and tight ends, success rate for backs. ' : ''}<a href="#about">How the score and projections work</a></p></div>`;
 };
 const OPP = {}; for (const g of Object.values(GAMES)) { OPP[g.away] = 'at ' + g.home; OPP[g.home] = 'vs ' + g.away }
 const foeOf = t => OPP[t].slice(3), easy = (t, pos) => { const v = Object.values(ALLOWED[pos]), r = 1 + v.filter(x => x > ALLOWED[pos][t]).length; return { r, pct: 1 - (r - 1) / (v.length - 1), v: ALLOWED[pos][t] } };
@@ -362,7 +365,7 @@ const headToHead = () => { const a = +myTotal().toFixed(1), b = +foeTotal().toFi
   return `<div class="h2h"><div class="${a >= b ? 'lead' : ''}"><span>Your team</span><b>${a.toFixed(1)}</b></div><div class="${b > a ? 'lead' : ''}"><span>${RIVAL}</span><b>${b.toFixed(1)}</b></div><i style="width:${a + b ? 100 * a / (a + b) : 50}%"></i></div><p class="cap">Finished games only. Projected final: ${finish(starters()).toFixed(1)} to ${finish(RIVALS).toFixed(1)}.</p>` };
 PAGES.team = () => {
   const ours = starters().map(i => PLAYERS[i]), theirs = RIVALS.map(i => PLAYERS[i]), worth = p => p.actual ?? (p.out ? 0 : p.proj);
-  const cell = p => `<div class="man"><div>${link(p)}<small>${p.team} ${versus(p)}<br>${when(p)}</small></div><p class="pts ${p.actual == null ? 'soon' : ''}"><b>${worth(p).toFixed(1)}</b><small>${p.actual == null ? 'projected' : 'points'}</small></p></div>`;
+  const cell = p => `<div class="man"><div>${link(p)}<small>${p.team} ${versus(p)}<br>${when(p)}</small>${hurtTag(p)}</div><p class="pts ${p.actual == null ? 'soon' : ''}"><b>${worth(p).toFixed(1)}</b><small>${p.actual == null ? 'projected' : 'points'}</small></p></div>`;
   const bench = p => { const r = rivalFor(p); return rung(p, null, r ? `<button class="btn" data-do="swap" data-in="${p.id}" aria-label="Start ${p.name} over ${r.name}">Start over ${last(r)} <small>${signed(p.proj - r.proj, 1)}</small></button>` : `<small class="none">${locked(p) ? 'Locked' : 'No open spot'}</small>`) };
   return crumbs('My lineup', `${WEEK} vs. ${RIVAL}. Sample teams, real players and stats.`) +
     `<div class="w lineups">${headToHead()}<h2>Starters</h2>

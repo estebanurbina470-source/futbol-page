@@ -1,0 +1,15 @@
+{"about": "Injuries reported in the news before the official report has them. Each note needs a source, counts for one week only, and gives way to the official report. Status Out takes a player off the lists.",
+ "notes": [
+  {"player": "jj-mccarthy", "season": 2026, "week": 17, "status": "Out", "note": "", "date": "2026-12-29", "source": "https://www.nbcpalmsprings.com/national-sports/2026/12/29/giants-quarterback-jj-mccarthy-sidelined-with-fractured-thumb-jameis-winston-to-start-as-qb1"},
+  {"player": "malik-willis", "season": 2026, "week": 17, "status": "Out", "note": "", "date": "2026-12-28", "source": "https://www.espn.com/nfl/injuries"},
+  {"player": "kyle-monangai", "season": 2026, "week": 17, "status": "", "note": "Likely out, knee", "date": "2026-12-27", "source": "https://www.espn.com/nfl/injuries"},
+  {"player": "ceedee-lamb", "season": 2026, "week": 17, "status": "", "note": "In concussion protocol", "date": "2026-12-28", "source": "https://www.espn.com/nfl/injuries"},
+  {"player": "drake-london", "season": 2026, "week": 17, "status": "", "note": "Day to day, concussion", "date": "2026-12-28", "source": "https://www.espn.com/nfl/injuries"},
+  {"player": "bijan-robinson", "season": 2026, "week": 17, "status": "", "note": "Day to day, knee", "date": "2026-12-28", "source": "https://www.espn.com/nfl/injuries"},
+  {"player": "jahmyr-gibbs", "season": 2026, "week": 17, "status": "", "note": "Uncertain, hip", "date": "2026-12-29", "source": "https://www.espn.com/nfl/injuries"},
+  {"player": "dj-moore", "season": 2026, "week": 17, "status": "", "note": "Uncertain, knee", "date": "2026-12-28", "source": "https://www.espn.com/nfl/injuries"},
+  {"player": "dalton-kincaid", "season": 2026, "week": 17, "status": "", "note": "Uncertain, hip", "date": "2026-12-28", "source": "https://www.espn.com/nfl/injuries"},
+  {"player": "samaje-perine", "season": 2026, "week": 17, "status": "", "note": "Limited in practice, knee", "date": "2026-12-28", "source": "https://www.espn.com/nfl/injuries"},
+  {"player": "colby-parkinson", "season": 2026, "week": 17, "status": "", "note": "Uncertain, hip", "date": "2026-12-27", "source": "https://www.espn.com/nfl/injuries"},
+  {"player": "josh-cameron", "season": 2026, "week": 17, "status": "", "note": "Uncertain, head", "date": "2026-12-27", "source": "https://www.espn.com/nfl/injuries"}
+ ]}

@@ -480,3 +480,8 @@ nav .long + .short { display: inline } @media (min-width: 1100px) { nav .long + 
 .pic1 img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover } .pic1 .by { margin-top: 6px } .story section > .pic1 { margin-top: 24px }
 .shots { list-style: none; columns: 2; column-gap: 40px; margin-top: 10px; font-size: 14px } .shots li { break-inside: avoid; padding: 6px 0 } .shots a { text-decoration: underline; text-underline-offset: 3px } @media (max-width: 640px) { .shots { columns: 1 } .duel2 .club { width: 34px; height: 25px; font-size: 12px } .duel2 { padding: 5px 8px } }
 .asktop h1 { min-width: 0; overflow-wrap: anywhere } @media (max-width: 420px) { .asktop h1 { font-size: 26px } }
+
+/* Clinched and eliminated teams, and a player's health in the rankings */
+.mk { display: inline-block; min-width: 18px; margin-left: 6px; padding: 1px 4px; border-radius: 3px; background: var(--g1); color: var(--g1t); font: 700 12px/1.3 var(--text); text-align: center; text-decoration: none; vertical-align: 2px } .mk-e { background: none; color: var(--dim); box-shadow: inset 0 0 0 1px currentColor }
+.mkey { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 18px; font-size: 14px; color: var(--dim) } .mkey .mk { margin: 0 6px 0 0 }
+small.hurt1 { color: var(--bad); font-weight: 600 }

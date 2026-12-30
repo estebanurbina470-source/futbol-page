@@ -32,12 +32,13 @@ pages = {k: json.loads(v) for k, v in re.findall(r'^  "([^"]+)": (\{"name".*?\})
 g = schedule.fixtures(folder, year, playoffs=True)
 g = g[g.home_team.isin(DIV) & g.away_team.isin(DIV)]  # a round can be listed before its teams are known
 ended = g[g.home_score.notna()]  # with the playoffs
+played = g[g.home_raw.notna()].assign(home_score=lambda v: v.home_raw, away_score=lambda v: v.away_raw)  # also the games whose plays are not in yet
 done = ended[ended.week <= schedule.REGULAR]  # standings, team stats and season totals count the regular season only
 WEEK = schedule.current(g, folder, year)
 SHOW = max(w for w in ended.week.unique() if (ended.week == w).sum() >= min(4, (g.week == w).sum()))  # the front page tells the story of the newest week with a few results
 
 # ---------- Standings. One row per team and finished game: opponent, points for and against, at home or not.
-rows = [r for x in done.itertuples() for r in (
+rows = [r for x in played[played.week <= schedule.REGULAR].itertuples() for r in (
     (x.home_team, x.away_team, int(x.home_score), int(x.away_score), 1), (x.away_team, x.home_team, int(x.away_score), int(x.home_score), 0))]
 PLAYED = {t: [r[1:] for r in rows if r[0] == t] for t in DIV}
 pts = lambda f, a: 1 if f > a else .5 if f == a else 0
@@ -267,7 +268,7 @@ for r in q.head(6).itertuples():
 
 utc = lambda x: datetime.fromisoformat(f'{x.gameday}T{x.gametime}').replace(tzinfo=ZoneInfo('America/New_York')).astimezone(ZoneInfo('UTC')).strftime('%Y-%m-%dT%H:%MZ')
 games = [[int(x.week), x.gameday, datetime.fromisoformat(f'{x.gameday}T{x.gametime}').strftime('%-I:%M %p'), utc(x), x.away_team, x.home_team]
-         + ([int(x.away_score), int(x.home_score), int(x.overtime), round(float(x.spread_line), 1)] if pd.notna(x.home_score) else []) for x in g.itertuples()]
+         + ([int(x.away_raw), int(x.home_raw), int(x.overtime) if pd.notna(x.overtime) else 0, round(float(x.spread_line), 1)] + ([1] if x.late else []) if pd.notna(x.home_raw) else []) for x in g.itertuples()]  # a 1 at the end: final, but the report and the stats are still to come
 flow = {}
 for gid, d in every[every.home_wp.notna() & every.play_type.notna()].groupby('game_id'):
     # The home team's chance of winning at the end of every second minute, in percent, then each play of overtime. The last number is how it ended.
@@ -275,7 +276,8 @@ for gid, d in every[every.home_wp.notna() & every.play_type.notna()].groupby('ga
     f = [int(round(100 * float((reg[reg.game_seconds_remaining >= 3600 - 120 * k].home_wp if k else reg.home_wp.head(1)).iloc[-1]))) for k in range(30)]
     flow[gid] = f + [int(round(100 * float(v))) for v in d[d.qtr > 4].home_wp.iloc[::3]] + [100 if r.home_score > r.away_score else 0 if r.home_score < r.away_score else 50]
 heads, told = story.write(every, box, ended, g, {t: n for c in CLUBS.values() for t, n in c.items()}, folder, year)
-out = dict(week=WEEK, show=int(SHOW), season=year, through=datetime.fromisoformat(ended.gameday.max()).strftime('%a, %b %-d'), divs=divs, seeds=seeds, power=POWER, stars=stars, heads=heads, told=told, plays=plays, flow=flow, leaders=leaders, tables=tables, best=top, teams=teams, coaches=coaches.staff(folder, g, done, b), duels=coaches.duels(folder, g), lines=lines)
+day = lambda v: datetime.fromisoformat(v).strftime('%a, %b %-d')
+out = dict(week=WEEK, show=int(SHOW), season=year, through=day(played.gameday.max()), counted=day(ended[ended.gameday < played[played.late].gameday.min()].gameday.max() if played.late.any() else ended.gameday.max()), divs=divs, seeds=seeds, power=POWER, stars=stars, heads=heads, told=told, plays=plays, flow=flow, leaders=leaders, tables=tables, best=top, teams=teams, coaches=coaches.staff(folder, g, done, b), duels=coaches.duels(folder, g), lines=lines)
 js = f'/* Made by tools/league.py. The {year} season through {out["through"]}. Data: nflverse (CC BY 4.0). Standings and seeds are our own count, with the NFL tiebreakers. */\nconst LEAGUE = {{\n'
 js += ''.join(f'  {json.dumps(k)}: {json.dumps(v)},\n' for k, v in out.items() if k != 'lines') + '  "lines": {\n' + ',\n'.join(f'    {json.dumps(k)}: {json.dumps(v)}' for k, v in lines.items()) + '\n  },\n' + '  "games": [\n' + ',\n'.join('    ' + json.dumps(x) for x in games) + '\n  ]\n};\n'
 open('js/league.js', 'w').write(js)

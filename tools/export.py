@@ -5,6 +5,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 import pandas as pd
 import check
+import hurt
 import schedule
 import stats
 
@@ -23,8 +24,7 @@ counted = set(pd.read_csv(f'{folder}/snap_counts_{year}.csv.gz').game_id)
 assert s.week.max() >= WEEK - 1, 'the stats files are behind the schedule'
 roster = pd.read_csv(f'{folder}/roster_weekly_{year}.csv', low_memory=False)
 roster = roster[roster.week == min(WEEK, roster.week.max())].drop_duplicates('gsis_id').set_index('gsis_id')
-injury = pd.read_csv(f'{folder}/injuries_{year}.csv')
-injury = injury[injury.week == WEEK].drop_duplicates('gsis_id').set_index('gsis_id').report_status.dropna()
+notes = hurt.Notes(folder, year, WEEK, fixtures)
 d = stats.before(s, WEEK, slate, roster.team.to_dict())
 
 outlook = [r2(v) for v in slate[slate.week == WEEK].outlook]
@@ -65,12 +65,12 @@ for r in d.sort_values(['pos', 'end', 'name'], ascending=[True, False, True]).it
     p['game'] = slate[(slate.week == WEEK) & (slate.team == r.team)].game_id.iloc[0]
     if r.player_id in box.index: p['actual'] = r2(box[r.player_id])
     # Why he won't play, or a warning that he might not.
-    status, report = roster.status.get(r.player_id), injury.get(r.player_id)
+    status, (gone, note) = roster.status.get(r.player_id), notes.of(r.player_id, slug(name), r.team)
     done = fixtures.set_index('game_id').home_score.notna()[p['game']]
     if done: p['out'] = '' if 'actual' in p else 'Did not play' if p['game'] in counted else 'No stats this week'
-    else: p['out'] = {'RES': 'Injured reserve', 'ACT': ''}.get(status, 'Not on the active roster') or ('Out' if report == 'Out' else '')
+    else: p['out'] = {'RES': 'Injured reserve', 'ACT': ''}.get(status, 'Not on the active roster') or gone
     if not p['out']: del p['out']
-    if not done and 'out' not in p and report in ('Questionable', 'Doubtful'): p['injury'] = report
+    if not done and 'out' not in p and note: p['injury'] = note
     players[r.player_id] = p
 
 allowed = {p: {t.opponent_team: r2(t.v) for t in g.itertuples()} for p, g in d.attrs['allow'].groupby('position')}
