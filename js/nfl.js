@@ -70,9 +70,9 @@ const makeNFL = kit => {
     return `<div class="versus"><b class="${l ? 'win' : ''}">${x.text}</b><span>${x.name}<u>${bar(l, x.pct)}${bar(r, y.pct)}</u></span><b class="${r ? 'win' : ''}">${y.text}</b></div>` };
   // What is settled before the season ends: z won the division, x is in the playoffs, e is out. Worked out in tools/clinch.js.
   const MARK = { z: 'Won the division', x: 'Clinched a playoff spot', e: 'Eliminated' }, markOf = t => over ? '' : L.marks?.[t] || '';
-  const markTag = t => markOf(t) ? `<abbr class="mk mk-${markOf(t)}" title="${MARK[markOf(t)]}">${markOf(t)}</abbr>` : '';
+  const markTag = t => markOf(t) ? `<abbr class="clin1 clin1-${markOf(t)}" title="${MARK[markOf(t)]}">${markOf(t)}</abbr>` : '';
   const settled = t => ({ z: `They have won the ${T[t].div}.`, x: 'They have clinched a playoff spot.', e: 'They are out of the playoff race.' })[markOf(t)] || '';
-  const markKey = () => over ? '' : ABBR.some(markOf) ? `<p class="mkey">${Object.entries(MARK).map(([k, v]) => `<span><abbr class="mk mk-${k}">${k}</abbr>${v}</span>`).join('')}</p>` : '';
+  const markKey = () => over ? '' : ABBR.some(markOf) ? `<p class="mkey">${Object.entries(MARK).map(([k, v]) => `<span><abbr class="clin1 clin1-${k}">${k}</abbr>${v}</span>`).join('')}</p>` : '';
   const seedRow = (t, i) => `<li class="${i === 7 ? 'cut' : ''} ${i > 6 ? 'off' : ''}"><b>${i + 1}</b>${teamLink(t, markOf(t) === 'e' ? 'Eliminated' : i > 6 ? back(t) : i < 4 ? `${T[t].div.slice(4)} ${markOf(t) === 'z' ? 'winner' : 'leader'}` : 'Wild card', markOf(t) === 'e' ? '' : markTag(t))}<span>${rec(T[t].rec)}</span></li>`;
   const picture = n => `<div class="seeds">${Object.keys(CONFS).map(c => `<section><h3>${c}</h3><ol>${L.seeds[c].slice(0, n).map(seedRow).join('')}</ol></section>`).join('')}</div>`;
   // One box for each game, newest round first on the front page. Before the first games are listed, the seeds say who meets.
