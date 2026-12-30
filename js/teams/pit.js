@@ -69,6 +69,7 @@ onTeam("PIT", {
 "brandon-smith": {"g":"WR","born":"1998-12-10","size":[74,215],"school":"Iowa","years":5,"pick":[2021,"",0],"games":5,"snaps":[154,0,37],"stats":[[39.0,176,0],[4.0,162,0],[0.0,139,0],[5.0,174,0],[80.0,0,73],[9.75,0,73],[14.0,164,0],[2.0,167,0]],"log":[[5,"vs IND",27,0,0,0,0,0,0],[6,"at TB",52,0,0,0,0,0,0],[7,"at NO",45,0,0,2,2,24,0],[8,"vs CLE",36,0,0,0,0,0,0],[10,"at CIN",77,0,0,3,2,15,0]]},
 "brandon-johnson-pit": {"g":"WR","born":"1998-07-26","size":[74,208],"school":"UCF","years":4,"pick":[2022,"",0],"games":3,"snaps":[21,0,0],"stats":[[9.0,202,0],[1.0,197,0],[0.0,139,0],[1.0,207,0],[100.0,0,73],[9.0,0,73],[3.0,196,0],[0.0,200,0]],"log":[[6,"at TB",4,0,0,0,0,0,0],[7,"at NO",12,0,0,0,0,0,0],[8,"vs CLE",17,0,0,1,1,9,0]]},
 "isaiah-hodgins": {"g":"WR","born":"1998-10-21","size":[75,209],"school":"Oregon State","years":6,"pick":[2020,"BUF",207]},
+"jj-galbreath": {"g":"TE","born":"2001-08-05","size":[76,240],"school":"South Dakota","years":1,"pick":[2025,"",0]},
 "rj-maryland": {"g":"TE","born":"2004-07-09","size":[76,236],"school":"SMU","years":0,"pick":[2026,"",0]},
 "doug-nester": {"g":"OL","born":"2000-08-07","size":[78,306],"school":"West Virginia","years":2,"pick":[2024,"",0],"games":2,"snaps":[0,0,9],"stats":[[0.0,317,0],[0.0,317,0],[0.0,0,192],[9.0,267,0]],"log":[[11,"at PHI",0,0,4,0],[12,"vs DEN",0,0,5,0]]},
 "steven-jones": {"g":"OL","born":"2000-09-06","size":[77,340],"school":"Oregon","years":2,"pick":[2024,"",0]},
@@ -78,6 +79,7 @@ onTeam("PIT", {
 "julius-welschof": {"g":"LB","born":"1997-03-12","size":[78,266],"school":"Charlotte","years":2,"pick":[2024,"",0]},
 "elandon-roberts": {"g":"LB","born":"1994-04-22","size":[71,238],"school":"Houston","years":10,"pick":[2016,"NE",214]},
 "carlin-vigers": {"g":"DB","born":"2000-08-16","size":[74,200],"school":"Louisiana-Monroe","years":1,"pick":[2025,"",0]},
+"dshawn-jamison": {"g":"DB","born":"1999-06-04","size":[70,186],"school":"Texas","years":3,"pick":[2023,"",0]},
 "darius-rush": {"g":"DB","born":"2000-02-22","size":[74,198],"school":"South Carolina","years":3,"pick":[2023,"IND",138]},
 "aj-finley": {"g":"DB","born":"2001-09-14","size":[74,205],"school":"Mississippi","years":3,"pick":[2023,"",0],"games":3,"snaps":[0,71,46],"stats":[[0.0,143,0],[0.0,281,0],[5.0,329,0],[0.0,189,0],[0.0,85,0],[0.0,95,0],[0.0,124,0],[71.0,281,0]],"log":[[2,"at ARI",2,1,0,0,0,0,0,0],[3,"at WAS",69,3,0,0,0,0,0,0],[4,"vs LAC",0,1,0,0,0,0,0,0]]},
 "mike-badgley": {"g":"K","born":"1995-07-28","size":[70,183],"school":"Miami","years":8,"pick":[2018,"",0],"games":1,"snaps":[0,0,8],"stats":[[2.0,38,0],[100.0,0,33],[7.0,38,0],[37.0,40,0],[0.0,35,0],[0.0,39,0],[1.0,39,0],[100.0,0,33]],"log":[[15,"vs BAL",2,2,37,1,1]]}
