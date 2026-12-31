@@ -72,7 +72,6 @@ onTeam("JAX", {
 "austin-trammell": {"g":"WR","born":"1998-07-04","size":[70,185],"school":"Rice","years":5,"pick":[2021,"",0],"games":2,"snaps":[4,0,11],"stats":[[0.0,214,0],[0.0,214,0],[0.0,139,0],[0.0,226,0],[0,0,73],[0,0,73],[0.0,209,0],[0.0,200,0]],"back":[5,144,1,-2],"log":[[12,"vs TEN",2,0,0,0,0,0,0],[14,"vs PIT",5,0,0,0,0,0,0]]},
 "michael-wortham": {"g":"WR","born":"2002-06-27","size":[69,190],"school":"Montana","years":0,"pick":[2026,"",0]},
 "tim-jones": {"g":"WR","born":"1998-05-15","size":[73,202],"school":"Southern Mississippi","years":5,"pick":[2021,"",0]},
-"trebor-pena": {"g":"WR","born":"2002-02-21","size":[70,187],"school":"Penn State","years":0,"pick":[2026,"",0]},
 "brenden-bates": {"g":"TE","born":"1999-10-16","size":[77,251],"school":"Kentucky","years":2,"pick":[2024,"",0]},
 "cody-ford": {"g":"OL","born":"1996-12-28","size":[75,345],"school":"Oklahoma","years":7,"pick":[2019,"BUF",38]},
 "kilian-zierer": {"g":"OL","born":"2000-02-24","size":[79,312],"school":"Auburn","years":3,"pick":[2023,"",0]},

@@ -1,7 +1,7 @@
 /* Made by tools/roster.py. Everyone on a roster, as of the Week 17 lists. Data: nflverse (CC BY 4.0).
    name, position, number, 0 on the team, 1 on a reserve list, 2 on the practice squad, then the address if it is not just the name, and the injury report. */
 onRoster({
-  "mark": "5771af7b",
+  "mark": "59a913d0",
   "week": 17,
   "ARI": [
     ["Carson Beck","QB",19,0],
@@ -1246,7 +1246,6 @@ onRoster({
     ["Austin Trammell","WR",81,2],
     ["Michael Wortham","WR",15,2],
     ["Tim Jones","WR",13,2],
-    ["Trebor Pena","WR",86,2],
     ["Brenden Bates","TE",83,2],
     ["Cody Ford","T",61,2],
     ["Kilian Zierer","T",78,2],
@@ -1427,7 +1426,7 @@ onRoster({
     ["Eric Kendricks","ILB",54,2],
     ["Jon Rhattigan","MLB",58,2],
     ["David Long","CB",27,2],
-    ["Brandon Johnson","CB",28,2,"brandon-johnson-la"],
+    ["Brandon Johnson","CB",28,2],
     ["Nyzier Fourqurean","CB",25,2],
     ["Nick Andersen","FS",45,2],
     ["Tanner Ingle","SS",34,2],
@@ -2243,7 +2242,6 @@ onRoster({
     ["DeShon Elliott","SS",25,1],
     ["Pierre Strong","RB",22,2],
     ["Brandon Smith","WR",87,2],
-    ["Brandon Johnson","WR",89,2,"brandon-johnson-pit"],
     ["Isaiah Hodgins","WR",89,2],
     ["JJ Galbreath","TE",47,2],
     ["RJ Maryland","TE",48,2],

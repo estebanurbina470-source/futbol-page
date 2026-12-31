@@ -75,6 +75,6 @@ onTeam("TB", {
 "javin-wright": {"g":"LB","born":"2000-03-19","size":[76,230],"school":"Nebraska","years":0,"pick":[2026,"",0]},
 "bryce-phillips": {"g":"DB","born":"2003-02-22","size":[72,195],"school":"San Diego State","years":0,"pick":[2026,"",0]},
 "josh-hayes": {"g":"DB","born":"1999-04-24","size":[72,189],"school":"Kansas State","years":3,"pick":[2023,"TB",181]},
-"roman-parodie": {"g":"DB","born":"2002-04-04","size":[74,204],"school":"","years":1,"pick":[2025,"",0]},
+"roman-parodie": {"g":"DB","born":"2002-04-04","size":[74,204],"school":"Ohio","years":1,"pick":[2025,"",0]},
 "silas-walters": {"g":"DB","born":"2002-07-20","size":[73,199],"school":"Miami (Ohio)","years":0,"pick":[2026,"",0]}
 });
