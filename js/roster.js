@@ -1,7 +1,7 @@
 /* Made by tools/roster.py. Everyone on a roster, as of the Week 17 lists. Data: nflverse (CC BY 4.0).
    name, position, number, 0 on the team, 1 on a reserve list, 2 on the practice squad, then the address if it is not just the name, and the injury report. */
 onRoster({
-  "mark": "bb6a1c60",
+  "mark": "51d3e48c",
   "week": 17,
   "ARI": [
     ["Carson Beck","QB",19,0],
@@ -553,8 +553,8 @@ onRoster({
     ["Oren Burks","ILB",42,0],
     ["Swayze Bozeman","ILB",47,0,"","Out"],
     ["Jack Kiser","ILB",45,0],
-    ["Daxton Hill","CB",23,0,"","Out"],
     ["DJ Turner II","CB",0,0],
+    ["Daxton Hill","CB",23,0,"","Out"],
     ["D.J. Ivey","CB",38,0],
     ["Josh Newton","CB",28,0],
     ["Tacario Davis","CB",20,0],
