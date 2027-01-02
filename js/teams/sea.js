@@ -69,7 +69,7 @@ onTeam("SEA", {
 "jacardia-wright": {"g":"RB","born":"2000-09-26","size":[72,220],"school":"Missouri State","years":1,"pick":[2025,"",0]},
 "sincere-mccormick": {"g":"RB","born":"2000-09-10","size":[69,205],"school":"Texas-San Antonio","years":4,"pick":[2022,"",0]},
 "montorie-foster-jr": {"g":"WR","born":"2001-08-03","size":[71,186],"school":"Michigan State","years":1,"pick":[2025,"",0],"games":3,"snaps":[5,0,10],"stats":[[0.0,214,0],[0.0,214,0],[0.0,141,0],[0.0,226,0],[0,0,70],[0,0,70],[0.0,209,0],[0.0,201,0]],"log":[[1,"vs NE",0,0,0,0,0,0,0],[8,"vs CHI",0,0,0,0,0,0,0],[9,"vs ARI",7,0,0,0,0,0,0]]},
-"emmanuel-henderson-jr": {"g":"WR","born":"2003-03-21","size":[73,185],"school":"Kansas","years":0,"pick":[2026,"SEA",199]},
+"jacob-de-jesus": {"g":"WR","born":"2002-03-13","size":[66,170],"school":"California","years":0,"pick":[2026,"",0],"games":1,"snaps":[0,0,9],"stats":[[0.0,214,0],[0.0,214,0],[0.0,141,0],[0.0,226,0],[0,0,70],[0,0,70],[0.0,209,0],[0.0,201,0]],"back":[3,66,0,0],"log":[[10,"at ATL",0,0,0,0,0,0,0]]},
 "ricky-white-iii": {"g":"WR","born":"2002-02-06","size":[73,184],"school":"UNLV","years":1,"pick":[2025,"SEA",238]},
 "tyrone-broden": {"g":"WR","born":"2001-02-26","size":[77,200],"school":"Arkansas","years":1,"pick":[2025,"",0]},
 "ben-sims": {"g":"TE","born":"2000-05-16","size":[77,251],"school":"Baylor","years":3,"pick":[2023,"",0]},
